@@ -566,11 +566,12 @@ A conventional project can include an optional `texts/` folder beside `source/`:
 source/main.mbas
 texts/en/intro.txt
 texts/en/strings.json
+texts/en/items.json
 texts/de/intro.txt
 texts/de/strings.json
 ```
 
-Each language directory may contain a `strings.json` object for short texts:
+Each language directory may contain one or more UTF-8 `.json` files for short texts. Each file contains a JSON object of string keys and values. Resources are resolved at compile time; unused entries do not generate BASIC or consume memory on the target:
 
 ```json
 {
@@ -579,7 +580,7 @@ Each language directory may contain a `strings.json` object for short texts:
 }
 ```
 
-Use one UTF-8 `.txt` file per long text when editing paragraphs is more convenient. Its filename stem becomes the resource key, so `intro.txt` provides `intro`. `PRINT_TEXT "intro"` resolves a resource and wraps it directly. The compile-time expression `TEXT$("continue")` resolves a resource for other output forms, such as `PRINT_CENTERED TEXT$("continue")`, `PRINT TEXT$("continue")`, or `CONST continueText$ = TEXT$("continue")`. Both resource forms use the same lookup. Keys are case-sensitive and must be written as string literals. Defining the same key in `strings.json` and a `.txt` file is an error.
+Use one UTF-8 `.txt` file per text when editing it separately is more convenient. Its filename stem becomes the resource key, so `intro.txt` provides `intro`. `PRINT_TEXT "intro"` resolves a resource and wraps it directly. The compile-time expression `TEXT$("continue")` resolves a resource for other output forms, such as `PRINT_CENTERED TEXT$("continue")`, `PRINT TEXT$("continue")`, or `CONST continueText$ = TEXT$("continue")`. Both resource forms use the same lookup. JSON filenames do not form namespaces: all JSON and `.txt` resources in a language directory share one set of case-sensitive keys, and a key defined in multiple files is an error. Resource files are read directly from the language directory; subdirectories are not searched. Keys used in source must be string literals.
 
 Localized resources used by `PRINT_TEXT` or `PRINT_CENTERED` may contain named placeholders:
 

@@ -28,12 +28,12 @@ test ShopRequiresGoldAndReplacesEquipment()
     SelectShopItem()
     BuyShopItem()
     assert_eq 9, gold
-    assert_eq "SIMPLE SWORD", equipment(slotMainHand).name$
+    assert_eq localized_itemSimpleSword$, equipment(slotMainHand).name$
     assert_eq 1, player.attackDice
     gold = 15
     BuyShopItem()
     assert_eq 5, gold
-    assert_eq "FINE SWORD", equipment(slotMainHand).name$
+    assert_eq localized_itemFineSword$, equipment(slotMainHand).name$
     assert_eq 3, player.attackDice
 end test
 

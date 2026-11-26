@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { build, loadBuildConfiguration } from "../src/build-configuration.js";
+import { build, loadBuildConfiguration, loadTexts } from "../src/build-configuration.js";
 
 const configPath = "examples/eight-bits-below/metabasic.json";
 const targets = ["spectrum", "atari800xl", "c64", "vic20", "agon"] as const;
@@ -7,6 +7,16 @@ const modules = ["dungeon", "entrance", "characters", "room-state", "wall-doors"
 const screenModules: readonly string[] = ["draw-room", "discovery", "spawn", "turns", "exit"];
 
 describe("Eight Bits Below", () => {
+  it("uses selected resources for the title, item names, and control hints", async () => {
+    const configuration = await loadBuildConfiguration(configPath);
+    const english = await loadTexts("examples/eight-bits-below/texts", "en");
+    const game = await build(configuration, { configPath, target: "apple2", readability: 0,
+      texts: { ...english, title: "PROBE TITLE", itemHelmet: "PROBE HELMET", moveHint: "PROBE MOVE" } });
+    expect(game).toContain("PROBE TITLE");
+    expect(game).toContain("PROBE HELMET");
+    expect(game).toContain("PROBE MOVE");
+    expect(game).not.toContain('"HELMET"');
+  });
   for (const target of targets) {
     it(`compiles the game for ${target}`, async () => {
       const configuration = await loadBuildConfiguration(configPath);

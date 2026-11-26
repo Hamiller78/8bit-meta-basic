@@ -69,7 +69,7 @@ end test
 test BatUsesTheSharedCharacterStruct()
     monsters(0).armor = 3
     InitBat(0, 4, 6)
-    assert_eq "Bat", monsters(0).name$
+    assert_eq localized_batName$, monsters(0).name$
     assert_eq "B", monsters(0).symbol$
     assert_eq 4, monsters(0).row
     assert_eq 6, monsters(0).column
@@ -96,7 +96,7 @@ test PlayerAttackSubtractsDamageFromTheChosenMonster()
     assert_eq 3, player.attackDice
     assert_eq "Long Hero Name", player.name$
     assert_eq "Long Bat Name", monsters(0).name$
-    assert_printat attackLogRow, 1, left$("Long>Long: " + str$(2) + " HP:" + str$(3) + space$(dungeonWidth), dungeonWidth)
+    assert_printat attackLogRow, 1, left$("Long>Long: " + str$(2) + localized_healthSuffixPrefix$ + str$(3) + space$(dungeonWidth), dungeonWidth)
 end test
 
 test BatAttackSubtractsDamageFromThePlayer()

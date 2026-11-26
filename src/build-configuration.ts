@@ -213,7 +213,7 @@ export async function loadTexts(textsDir: string, language: string): Promise<Rea
     const resourcePath = resolve(directory, entry.name);
     if (entry.name.endsWith(".txt")) {
       addTextResource(texts, entry.name.slice(0, -4), await readFile(resourcePath, "utf8"), selectedLanguage, resourcePath);
-    } else if (entry.name === "strings.json") {
+    } else if (entry.name.endsWith(".json")) {
       const strings = await loadShortTexts(resourcePath);
       for (const [key, value] of Object.entries(strings)) addTextResource(texts, key, value, selectedLanguage, resourcePath);
     }

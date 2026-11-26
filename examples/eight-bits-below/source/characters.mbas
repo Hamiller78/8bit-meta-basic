@@ -4,6 +4,42 @@ uses "combat.mbas"
 
 hot_module
 
+const localized_itemNone$ = text$("itemNone")
+const localized_itemSimpleSword$ = text$("itemSimpleSword")
+const localized_itemHelmet$ = text$("itemHelmet")
+const localized_itemMail$ = text$("itemMail")
+const localized_itemLeggings$ = text$("itemLeggings")
+const localized_itemBoots$ = text$("itemBoots")
+const localized_itemFineSword$ = text$("itemFineSword")
+const localized_itemShield$ = text$("itemShield")
+const localized_foundPrefix$ = text$("foundPrefix")
+const localized_current$ = text$("current")
+const localized_equipmentStats$ = text$("equipmentStats")
+const localized_equipPrompt$ = text$("equipPrompt")
+const localized_moveHint$ = text$("moveHint")
+const localized_spectrumHint$ = text$("spectrumHint")
+const localized_memoryPrefix$ = text$("memoryPrefix")
+const localized_memorySuffix$ = text$("memorySuffix")
+const localized_healthPrefix$ = text$("healthPrefix")
+const localized_goldShortPrefix$ = text$("goldShortPrefix")
+const localized_gameOver$ = text$("gameOver")
+const localized_noDamage$ = text$("noDamage")
+const localized_downSuffix$ = text$("downSuffix")
+const localized_healthSuffixPrefix$ = text$("healthSuffixPrefix")
+const localized_batName$ = text$("batName")
+const localized_heroName$ = text$("heroName")
+const localized_village$ = text$("village")
+const localized_gold$ = text$("gold")
+const localized_villageShop$ = text$("villageShop")
+const localized_villageEnter$ = text$("villageEnter")
+const localized_shop$ = text$("shop")
+const localized_price$ = text$("price")
+const localized_shopBrowse$ = text$("shopBrowse")
+const localized_shopBuy$ = text$("shopBuy")
+const localized_shopLeave$ = text$("shopLeave")
+const localized_notEnough$ = text$("notEnough")
+const localized_purchased$ = text$("purchased")
+
 const numMonsters = numRooms
 const attackLogRow = dungeonHeight + 1
 const statusRow = dungeonHeight + 2
@@ -84,12 +120,12 @@ function InitEquipment()
     baseAttackDice = 0
     baseSpeed = 1
     for slot = 0 to equipmentSlots - 1
-        equipment(slot).name$ = "NONE"
+        equipment(slot).name$ = localized_itemNone$
         equipment(slot).armor = 0
         equipment(slot).attackDice = 0
         equipment(slot).speed = 0
     next slot
-    equipment(slotMainHand).name$ = "SIMPLE SWORD"
+    equipment(slotMainHand).name$ = localized_itemSimpleSword$
     equipment(slotMainHand).attackDice = 1
     foundSlot% = -1
     RecalculateEquipment()
@@ -102,42 +138,42 @@ function FindEquipment(roomIndex%)
     foundItem.attackDice = 0
     foundItem.speed = 0
     if foundSlot% = slotHead then
-        foundItem.name$ = "HELMET"
+        foundItem.name$ = localized_itemHelmet$
         foundItem.armor = 1
     end if
     if foundSlot% = slotChest then
-        foundItem.name$ = "MAIL"
+        foundItem.name$ = localized_itemMail$
         foundItem.armor = 1
     end if
     if foundSlot% = slotLegs then
-        foundItem.name$ = "LEGGINGS"
+        foundItem.name$ = localized_itemLeggings$
         foundItem.armor = 1
     end if
     if foundSlot% = slotFeet then
-        foundItem.name$ = "BOOTS"
+        foundItem.name$ = localized_itemBoots$
         foundItem.speed = 1
     end if
     if foundSlot% = slotMainHand then
-        foundItem.name$ = "FINE SWORD"
+        foundItem.name$ = localized_itemFineSword$
         foundItem.attackDice = 2
     end if
     if foundSlot% = slotOffHand then
-        foundItem.name$ = "SHIELD"
+        foundItem.name$ = localized_itemShield$
         foundItem.armor = 1
     end if
 end function
 
 function DrawEquipmentChoice()
     cell_text_color WHITE
-    print_at 19, 1, left$("FOUND: " + foundItem.name$ + space$(dungeonWidth), dungeonWidth);
-    print_at 20, 1, left$("HAVE: " + equipment(foundSlot%).name$ + space$(dungeonWidth), dungeonWidth);
-    print_at 21, 1, left$("A/D/S " + str$(equipment(foundSlot%).armor) + "/" + str$(equipment(foundSlot%).attackDice) + "/" + str$(equipment(foundSlot%).speed) + ">" + str$(foundItem.armor) + "/" + str$(foundItem.attackDice) + "/" + str$(foundItem.speed) + space$(dungeonWidth), dungeonWidth);
-    print_at 22, 1, left$("UP EQUIP / DOWN LEAVE" + space$(dungeonWidth - 1), dungeonWidth - 1);
+    print_at 19, 1, left$(localized_foundPrefix$ + foundItem.name$ + space$(dungeonWidth), dungeonWidth);
+    print_at 20, 1, left$(localized_current$ + equipment(foundSlot%).name$ + space$(dungeonWidth), dungeonWidth);
+    print_at 21, 1, left$(localized_equipmentStats$ + str$(equipment(foundSlot%).armor) + "/" + str$(equipment(foundSlot%).attackDice) + "/" + str$(equipment(foundSlot%).speed) + ">" + str$(foundItem.armor) + "/" + str$(foundItem.attackDice) + "/" + str$(foundItem.speed) + space$(dungeonWidth), dungeonWidth);
+    print_at 22, 1, left$(localized_equipPrompt$ + space$(dungeonWidth - 1), dungeonWidth - 1);
 end function
 
 function DrawControlHints()
-    print_at TEXT_ROWS - 1, 1, left$("MOVE: DIRECTION KEYS" + space$(dungeonWidth), dungeonWidth);
-    print_at TEXT_ROWS, 1, left$("Q/A/O/P ON SPECTRUM" + space$(dungeonWidth - 1), dungeonWidth - 1);
+    print_at TEXT_ROWS - 1, 1, left$(localized_moveHint$ + space$(dungeonWidth), dungeonWidth);
+    print_at TEXT_ROWS, 1, left$(localized_spectrumHint$ + space$(dungeonWidth - 1), dungeonWidth - 1);
 end function
 
 function ResolveEquipmentChoice(equip%)
@@ -203,7 +239,7 @@ end function
 function ShowDungeonMemory()
     cell_text_color WHITE
     print_at memoryRow, 1, space$(dungeonWidth);
-    print_at memoryRow, 1, "FREE:"; str$(dungeonFreeMemory); " BYTES";
+    print_at memoryRow, 1, localized_memoryPrefix$; str$(dungeonFreeMemory); localized_memorySuffix$;
 end function
 
 function RecordDungeonMemory()
@@ -213,9 +249,9 @@ end function
 
 function DrawStatus()
     local statusText$
-    statusText$ = "HP:" + str$(player.health) + " G:" + str$(gold)
+    statusText$ = localized_healthPrefix$ + str$(player.health) + localized_goldShortPrefix$ + str$(gold)
     if gameOver% then
-        statusText$ = "GAME OVER"
+        statusText$ = localized_gameOver$
     end if
     cell_text_color WHITE
     print_at statusRow, 1, left$(statusText$ + space$(dungeonWidth), dungeonWidth);
@@ -232,13 +268,13 @@ function ReportAttack(attacker$, target$, damage%, health%)
     end if
     message$ = attacker$ + ">" + target$ + ": "
     if damage% = 0 then
-        message$ = message$ + "NO DAMAGE"
+        message$ = message$ + localized_noDamage$
     else
         message$ = message$ + str$(damage%)
         if health% = 0 then
-            message$ = message$ + " DOWN"
+            message$ = message$ + localized_downSuffix$
         else
-            message$ = message$ + " HP:" + str$(health%)
+            message$ = message$ + localized_healthSuffixPrefix$ + str$(health%)
         end if
     end if
     ShowMessage(message$)
@@ -255,7 +291,7 @@ function InitBat(monsterIndex%, row%, column%)
     monsters(monsterIndex%).attackDice = 1
     monsters(monsterIndex%).speed = 2
     monsters(monsterIndex%).symbol$ = "B"
-    monsters(monsterIndex%).name$ = "Bat"
+    monsters(monsterIndex%).name$ = localized_batName$
 end function
 
 ' Mutate the stored character: struct parameters would only change a copy.
@@ -297,7 +333,7 @@ function InitPlayer()
     player.health = 10
     InitEquipment()
     player.symbol$ = "P"
-    player.name$ = "Hero"
+    player.name$ = localized_heroName$
     ShowMessage("")
     DrawStatus()
     PlacePlayerAtEntrance()
@@ -335,7 +371,7 @@ end function
 
 function DrawVillage()
     cls
-    print_at 1, 1, text$("village");
+    print_at 1, 1, localized_village$;
     if dungeonNumber% = 2 then
         set_pos 3, 1
         print_text "dungeon2", 22
@@ -364,23 +400,23 @@ function DrawVillage()
         set_pos 3, 1
         print_text "dungeon8", 22
     end if
-    print_at 14, 1, text$("gold"); gold;
-    print_at 16, 1, text$("villageShop");
-    print_at 17, 1, text$("villageEnter");
+    print_at 14, 1, localized_gold$; gold;
+    print_at 16, 1, localized_villageShop$;
+    print_at 17, 1, localized_villageEnter$;
 end function
 
 function DrawShop()
     cls
-    print_at 1, 1, text$("shop");
-    print_at 3, 1, text$("gold"); gold;
+    print_at 1, 1, localized_shop$;
+    print_at 3, 1, localized_gold$; gold;
     print_at 5, 1, foundItem.name$;
-    print_at 6, 1, text$("price"); shopPrice;
-    print_at 8, 1, text$("current"); equipment(shopSlot%).name$;
-    print_at 10, 1, "A/D/S "; equipment(shopSlot%).armor; "/"; equipment(shopSlot%).attackDice; "/"; equipment(shopSlot%).speed;
+    print_at 6, 1, localized_price$; shopPrice;
+    print_at 8, 1, localized_current$; equipment(shopSlot%).name$;
+    print_at 10, 1, localized_equipmentStats$; equipment(shopSlot%).armor; "/"; equipment(shopSlot%).attackDice; "/"; equipment(shopSlot%).speed;
     print_at 11, 1, "     >"; foundItem.armor; "/"; foundItem.attackDice; "/"; foundItem.speed;
-    print_at 14, 1, text$("shopBrowse");
-    print_at 15, 1, text$("shopBuy");
-    print_at 16, 1, text$("shopLeave");
+    print_at 14, 1, localized_shopBrowse$;
+    print_at 15, 1, localized_shopBuy$;
+    print_at 16, 1, localized_shopLeave$;
 end function
 
 function SelectShopItem()
@@ -400,14 +436,14 @@ end function
 
 function BuyShopItem()
     if gold < shopPrice then
-        print_at 18, 1, text$("notEnough");
+        print_at 18, 1, localized_notEnough$;
         return
     end if
     gold = gold - shopPrice
     equipment(shopSlot%) = foundItem
     RecalculateEquipment()
     DrawShop()
-    print_at 18, 1, text$("purchased");
+    print_at 18, 1, localized_purchased$;
 end function
 
 function EnterNextDungeon()

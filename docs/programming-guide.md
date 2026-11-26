@@ -311,7 +311,7 @@ print_wrap "A narrow column.", TEXT_COLUMNS - 8
 print_centered "SAN-GOLPE"
 ```
 
-Use one UTF-8 file such as `texts/en/intro.txt` for a long passage. Put short messages and templates together in `texts/en/strings.json`:
+Use one UTF-8 file such as `texts/en/intro.txt` for a separate passage. Group short messages and templates in one or more JSON files, such as `texts/en/strings.json` and `texts/en/items.json`:
 
 ```json
 {

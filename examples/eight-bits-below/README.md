@@ -106,8 +106,13 @@ In the shop, use left and right to browse the six equipment slots, up to buy and
 equip the displayed item for 10 gold, or down to return to the village. Purchases
 replace the old item; an unaffordable purchase changes nothing. Shop items have
 one more bonus point than the corresponding dungeon drop. Gold starts at zero and
-persists between dungeons. The dungeon names, village descriptions and shop text
-are placeholder English resources in `texts/en/strings.json`.
+persists between dungeons. Player-facing text, including item and character names,
+is grouped under `texts/en/`: `items.json` holds item names, `dungeons.json` holds
+dungeon descriptions, and `strings.json` holds the remaining text. Item stats and
+slot rules remain in source. Add matching resources in `texts/<language>/` to
+translate the game. Item names
+must fit their 16-character fields, character names their 20-character fields,
+and prompts the 22-column display; longer equipment and control lines are clipped.
 
 The combat tests use `SET_RND` sequences to exercise complete attacks
 deterministically on every target.

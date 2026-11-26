@@ -27,7 +27,7 @@ test PlayerStartsAtEntrance()
     assert_eq 4, player.row
     assert_eq 1, player.column
     assert_eq 10, player.health
-    assert_eq "Hero", player.name$
+    assert_eq localized_heroName$, player.name$
     DrawPlayer()
     assert_printat 4, 1, "P"
     assert_cell_text_color WHITE

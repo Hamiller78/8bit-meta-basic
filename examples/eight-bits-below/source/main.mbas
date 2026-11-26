@@ -9,9 +9,9 @@ screen_background_color BLACK
 screen_text_color WHITE
 cls
 
-print_at 1, 1, "EIGHT BITS BELOW";
+print_at 1, 1, text$("title");
 print_at 3, 1, text$("dungeon1");
-print_at TEXT_ROWS, 1, "PRESS ANY KEY TO START";
+print_at TEXT_ROWS, 1, text$("startPrompt");
 repeat
     key = key_code()
 until key <> KEY_NONE

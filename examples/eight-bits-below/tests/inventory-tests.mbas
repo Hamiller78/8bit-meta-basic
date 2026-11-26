@@ -3,12 +3,12 @@ uses "../source/dungeon.mbas"
 
 test StartsWithSwordAndBaseStats()
     InitEquipment()
-    assert_eq "SIMPLE SWORD", equipment(slotMainHand).name$
+    assert_eq localized_itemSimpleSword$, equipment(slotMainHand).name$
     assert_eq 0, baseAttackDice
     assert_eq 1, player.attackDice
     assert_eq 0, player.armor
     assert_eq 1, player.speed
-    assert_eq "NONE", equipment(slotHead).name$
+    assert_eq localized_itemNone$, equipment(slotHead).name$
 end test
 
 test FoundItemsCoverAllSlots()
@@ -17,7 +17,7 @@ test FoundItemsCoverAllSlots()
     for slot = 0 to equipmentSlots - 1
         FindEquipment(slot)
         assert_eq slot, foundSlot%
-        assert_ne "NONE", foundItem.name$
+        assert_ne localized_itemNone$, foundItem.name$
     next slot
 end test
 
@@ -27,8 +27,8 @@ test EquipReplacesOnlyItsSlotAndRecalculates()
     ResolveEquipmentChoice(TRUE)
     FindEquipment(slotMainHand)
     ResolveEquipmentChoice(TRUE)
-    assert_eq "HELMET", equipment(slotHead).name$
-    assert_eq "FINE SWORD", equipment(slotMainHand).name$
+    assert_eq localized_itemHelmet$, equipment(slotHead).name$
+    assert_eq localized_itemFineSword$, equipment(slotMainHand).name$
     assert_eq 1, player.armor
     assert_eq 2, player.attackDice
     FindEquipment(slotMainHand)
@@ -43,7 +43,7 @@ test DeclineKeepsEquipmentAndStats()
     player.health = 10
     FindEquipment(slotMainHand)
     HandlePlayerInput(GAME_DOWN)
-    assert_eq "SIMPLE SWORD", equipment(slotMainHand).name$
+    assert_eq localized_itemSimpleSword$, equipment(slotMainHand).name$
     assert_eq 1, player.attackDice
     assert_eq -1, foundSlot%
 end test
@@ -56,7 +56,7 @@ test ChoiceIgnoresUnrelatedInputAndEquipKeyWorks()
     HandlePlayerInput(GAME_LEFT)
     assert_eq slotFeet, foundSlot%
     HandlePlayerInput(GAME_UP)
-    assert_eq "BOOTS", equipment(slotFeet).name$
+    assert_eq localized_itemBoots$, equipment(slotFeet).name$
     assert_eq 2, player.speed
     assert_eq -1, foundSlot%
 end test
@@ -69,7 +69,7 @@ test EquipmentChoiceRestoresDungeonMemoryDisplay()
     DrawEquipmentChoice()
     ResolveEquipmentChoice(FALSE)
     assert_eq 1234, dungeonFreeMemory
-    assert_printat memoryRow, 1, "FREE:" + str$(1234) + " BYTES"
+    assert_printat memoryRow, 1, localized_memoryPrefix$ + str$(1234) + localized_memorySuffix$
 end test
 
 test EquipmentChoiceRestoresControlsAtScreenBottom()
@@ -78,7 +78,7 @@ test EquipmentChoiceRestoresControlsAtScreenBottom()
     FindEquipment(slotHead)
     DrawEquipmentChoice()
     ResolveEquipmentChoice(FALSE)
-    assert_eq code("M"), screen_code(TEXT_ROWS - 1, 1)
+    assert_eq code(localized_moveHint$), screen_code(TEXT_ROWS - 1, 1)
     if TEXT_ROWS > 22 then
         assert_eq code(" "), screen_code(21, 1)
     end if
@@ -89,5 +89,5 @@ end test
 
 test ControlHintsUseScreenBottom()
     DrawControlHints()
-    assert_printat TEXT_ROWS, 1, left$("Q/A/O/P ON SPECTRUM" + space$(dungeonWidth - 1), dungeonWidth - 1)
+    assert_printat TEXT_ROWS, 1, left$(localized_spectrumHint$ + space$(dungeonWidth - 1), dungeonWidth - 1)
 end test

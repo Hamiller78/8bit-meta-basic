@@ -203,11 +203,31 @@ describe("localized text and layout", () => {
       await mkdir(join(directory, "en"), { recursive: true });
       await writeFile(join(directory, "en", "intro.txt"), "A long introduction.");
       await writeFile(join(directory, "en", "strings.json"), JSON.stringify({ continue: "PRESS ANY KEY", quit: "QUIT" }));
+      await writeFile(join(directory, "en", "items.json"), JSON.stringify({ sword: "SWORD" }));
       await expect(loadTexts(directory, "en")).resolves.toEqual({
         continue: "PRESS ANY KEY",
         intro: "A long introduction.",
-        quit: "QUIT"
+        quit: "QUIT",
+        sword: "SWORD"
       });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+  it("merges JSON resources for compilation without emitting unused entries", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "mbas-text-groups-"));
+    try {
+      await mkdir(join(directory, "texts", "en"), { recursive: true });
+      await writeFile(join(directory, "texts", "en", "items.json"), JSON.stringify({ sword: "IRON SWORD", unused: "UNUSED ITEM" }));
+      await writeFile(join(directory, "texts", "en", "dungeons.json"), JSON.stringify({ intro: "DARK DEPTHS" }));
+      await writeFile(join(directory, "main.mbas"), 'print text$("sword")\nprint text$("intro")\n');
+      const configPath = join(directory, "metabasic.json");
+      await writeFile(configPath, JSON.stringify({ files: ["main.mbas"] }));
+      const configuration = await loadBuildConfiguration(configPath);
+      const listing = await build(configuration, { configPath, target: "spectrum" });
+      expect(listing).toContain("IRON SWORD");
+      expect(listing).toContain("DARK DEPTHS");
+      expect(listing).not.toContain("UNUSED ITEM");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -221,6 +241,11 @@ describe("localized text and layout", () => {
       await writeFile(join(directory, "en", "strings.json"), JSON.stringify({ intro: "Short intro" }));
       await writeFile(join(directory, "en", "intro.txt"), "Long intro");
       await expect(loadTexts(directory, "en")).rejects.toThrow(/Duplicate text resource "intro".*en.*strings\.json/);
+      await rm(join(directory, "en", "intro.txt"));
+      await writeFile(join(directory, "en", "items.json"), JSON.stringify({ intro: "Duplicate" }));
+      await expect(loadTexts(directory, "en")).rejects.toThrow(/Duplicate text resource "intro".*en.*strings\.json/);
+      await writeFile(join(directory, "en", "items.json"), "not json");
+      await expect(loadTexts(directory, "en")).rejects.toThrow(/Invalid JSON.*items\.json/);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
