@@ -4,6 +4,24 @@ uses "combat.mbas"
 
 hot_module
 
+const localized_itemHelmet1$ = text$("itemHelmet1")
+const localized_itemHelmet2$ = text$("itemHelmet2")
+const localized_itemHelmet3$ = text$("itemHelmet3")
+const localized_itemMail1$ = text$("itemMail1")
+const localized_itemMail2$ = text$("itemMail2")
+const localized_itemMail3$ = text$("itemMail3")
+const localized_itemLeggings1$ = text$("itemLeggings1")
+const localized_itemLeggings2$ = text$("itemLeggings2")
+const localized_itemLeggings3$ = text$("itemLeggings3")
+const localized_itemBoots1$ = text$("itemBoots1")
+const localized_itemBoots2$ = text$("itemBoots2")
+const localized_itemBoots3$ = text$("itemBoots3")
+const localized_itemFineSword1$ = text$("itemFineSword1")
+const localized_itemFineSword2$ = text$("itemFineSword2")
+const localized_itemFineSword3$ = text$("itemFineSword3")
+const localized_itemShield1$ = text$("itemShield1")
+const localized_itemShield2$ = text$("itemShield2")
+const localized_itemShield3$ = text$("itemShield3")
 const localized_itemNone$ = text$("itemNone")
 const localized_itemSimpleSword$ = text$("itemSimpleSword")
 const localized_itemHelmet$ = text$("itemHelmet")
@@ -13,6 +31,9 @@ const localized_itemBoots$ = text$("itemBoots")
 const localized_itemFineSword$ = text$("itemFineSword")
 const localized_itemShield$ = text$("itemShield")
 const localized_foundPrefix$ = text$("foundPrefix")
+const localized_equipped$ = text$("equipped")
+const localized_leftBehind$ = text$("leftBehind")
+const localized_treasureGold$ = text$("treasureGold")
 const localized_current$ = text$("current")
 const localized_equipmentStats$ = text$("equipmentStats")
 const localized_equipPrompt$ = text$("equipPrompt")
@@ -65,6 +86,7 @@ gameMode% = modeDungeon
 gold = 0
 shopSlot% = 0
 dungeonFreeMemory = 0
+treasureMessage$ = ""
 
 struct character
     row
@@ -93,6 +115,7 @@ struct equipmentItem
     armor
     attackDice
     speed
+    tier
 end struct
 
 dim equipment as equipmentItem(equipmentSlots)
@@ -101,6 +124,10 @@ baseArmor = 0
 baseAttackDice = 0
 baseSpeed = 1
 foundSlot% = -1
+dim treasureRows%(numRooms)
+dim treasureColumns%(numRooms)
+const treasuresPerDungeon = 3
+dim treasureCandidates%(numRooms)
 
 function RecalculateEquipment()
     local slot
@@ -124,72 +151,159 @@ function InitEquipment()
         equipment(slot).armor = 0
         equipment(slot).attackDice = 0
         equipment(slot).speed = 0
+        equipment(slot).tier = 0
     next slot
     equipment(slotMainHand).name$ = localized_itemSimpleSword$
     equipment(slotMainHand).attackDice = 1
+    equipment(slotMainHand).tier = 1
     foundSlot% = -1
     RecalculateEquipment()
 end function
 
-' Each room's bat carries an item for one of the six slots.
-function FindEquipment(roomIndex%)
-    foundSlot% = roomIndex% mod equipmentSlots
+function FindEquipment(slot%, tier%)
+    foundSlot% = slot%
     foundItem.armor = 0
     foundItem.attackDice = 0
     foundItem.speed = 0
-    if foundSlot% = slotHead then
-        foundItem.name$ = localized_itemHelmet$
-        foundItem.armor = 1
+    foundItem.tier = tier%
+    if slot% = 0 then
+        foundItem.name$ = localized_itemHelmet1$
+        if tier% = 2 then
+            foundItem.name$ = localized_itemHelmet2$
+        end if
+        if tier% = 3 then
+            foundItem.name$ = localized_itemHelmet3$
+        end if
+        foundItem.armor = tier%
     end if
-    if foundSlot% = slotChest then
-        foundItem.name$ = localized_itemMail$
-        foundItem.armor = 1
+    if slot% = 1 then
+        foundItem.name$ = localized_itemMail1$
+        if tier% = 2 then
+            foundItem.name$ = localized_itemMail2$
+        end if
+        if tier% = 3 then
+            foundItem.name$ = localized_itemMail3$
+        end if
+        foundItem.armor = tier%
     end if
-    if foundSlot% = slotLegs then
-        foundItem.name$ = localized_itemLeggings$
-        foundItem.armor = 1
+    if slot% = 2 then
+        foundItem.name$ = localized_itemLeggings1$
+        if tier% = 2 then
+            foundItem.name$ = localized_itemLeggings2$
+        end if
+        if tier% = 3 then
+            foundItem.name$ = localized_itemLeggings3$
+        end if
+        foundItem.armor = tier%
     end if
-    if foundSlot% = slotFeet then
-        foundItem.name$ = localized_itemBoots$
-        foundItem.speed = 1
+    if slot% = 3 then
+        foundItem.name$ = localized_itemBoots1$
+        if tier% = 2 then
+            foundItem.name$ = localized_itemBoots2$
+        end if
+        if tier% = 3 then
+            foundItem.name$ = localized_itemBoots3$
+        end if
+        foundItem.speed = tier%
     end if
-    if foundSlot% = slotMainHand then
-        foundItem.name$ = localized_itemFineSword$
-        foundItem.attackDice = 2
+    if slot% = 4 then
+        foundItem.name$ = localized_itemFineSword1$
+        if tier% = 2 then
+            foundItem.name$ = localized_itemFineSword2$
+        end if
+        if tier% = 3 then
+            foundItem.name$ = localized_itemFineSword3$
+        end if
+        foundItem.attackDice = tier%
     end if
-    if foundSlot% = slotOffHand then
-        foundItem.name$ = localized_itemShield$
-        foundItem.armor = 1
+    if slot% = 5 then
+        foundItem.name$ = localized_itemShield1$
+        if tier% = 2 then
+            foundItem.name$ = localized_itemShield2$
+        end if
+        if tier% = 3 then
+            foundItem.name$ = localized_itemShield3$
+        end if
+        foundItem.armor = tier%
     end if
 end function
 
-function DrawEquipmentChoice()
-    cell_text_color WHITE
-    print_at 19, 1, left$(localized_foundPrefix$ + foundItem.name$ + space$(dungeonWidth), dungeonWidth);
-    print_at 20, 1, left$(localized_current$ + equipment(foundSlot%).name$ + space$(dungeonWidth), dungeonWidth);
-    print_at 21, 1, left$(localized_equipmentStats$ + str$(equipment(foundSlot%).armor) + "/" + str$(equipment(foundSlot%).attackDice) + "/" + str$(equipment(foundSlot%).speed) + ">" + str$(foundItem.armor) + "/" + str$(foundItem.attackDice) + "/" + str$(foundItem.speed) + space$(dungeonWidth), dungeonWidth);
-    print_at 22, 1, left$(localized_equipPrompt$ + space$(dungeonWidth - 1), dungeonWidth - 1);
+function CollectTreasure(roomIndex%)
+    local slot%, tier%, amount%
+    treasureRows%(roomIndex%) = 0
+    treasureColumns%(roomIndex%) = 0
+    amount% = int(rnd() * 10) + 1
+    gold = gold + amount%
+    slot% = int(rnd() * equipmentSlots)
+    tier% = int(rnd() * 3) + 1
+    FindEquipment(slot%, tier%)
+    if foundItem.tier > equipment(slot%).tier then
+        equipment(slot%) = foundItem
+        RecalculateEquipment()
+        treasureMessage$ = localized_equipped$ + foundItem.name$
+    else
+        treasureMessage$ = localized_leftBehind$ + foundItem.name$
+    end if
+    foundSlot% = -1
+    ShowMessage(treasureMessage$)
+end function
+
+function ClearTreasures()
+    local index
+    for index = 0 to numRooms - 1
+        treasureRows%(index) = 0
+        treasureColumns%(index) = 0
+    next index
+end function
+
+function InitTreasures()
+    local roomIndex, r, c, candidateCount%, pick%, chosen%, treasureCount
+    ClearTreasures()
+    candidateCount% = 0
+    for roomIndex = 0 to numRooms - 1
+        for r = rooms(roomIndex).y% + 1 to rooms(roomIndex).y% + rooms(roomIndex).height% - 2
+            for c = rooms(roomIndex).x% + 1 to rooms(roomIndex).x% + rooms(roomIndex).width% - 2
+                if mid$(dungeonRows$(r - 1), c, 1) = dungeonFloor$ then
+                    treasureRows%(roomIndex) = r
+                    treasureColumns%(roomIndex) = c
+                end if
+            next c
+        next r
+        if treasureRows%(roomIndex) > 0 then
+            treasureCandidates%(candidateCount%) = roomIndex
+            candidateCount% = candidateCount% + 1
+        end if
+    next roomIndex
+    ' Choose distinct eligible rooms without retrying random draws.
+    for treasureCount = 1 to treasuresPerDungeon
+        if candidateCount% > 0 then
+            pick% = int(rnd() * candidateCount%)
+            chosen% = treasureCandidates%(pick%)
+            candidateCount% = candidateCount% - 1
+            treasureCandidates%(pick%) = treasureCandidates%(candidateCount%)
+            treasureCandidates%(candidateCount%) = chosen%
+        end if
+    next treasureCount
+    for treasureCount = 0 to candidateCount% - 1
+        chosen% = treasureCandidates%(treasureCount)
+        treasureRows%(chosen%) = 0
+        treasureColumns%(chosen%) = 0
+    next treasureCount
+end function
+
+function TreasureAt(row%, column%)
+    local index
+    for index = 0 to numRooms - 1
+        if treasureRows%(index) = row% and treasureColumns%(index) = column% then
+            return index
+        end if
+    next index
+    return -1
 end function
 
 function DrawControlHints()
     print_at TEXT_ROWS - 1, 1, left$(localized_moveHint$ + space$(dungeonWidth), dungeonWidth);
     print_at TEXT_ROWS, 1, left$(localized_spectrumHint$ + space$(dungeonWidth - 1), dungeonWidth - 1);
-end function
-
-function ResolveEquipmentChoice(equip%)
-    if foundSlot% < 0 then
-        return
-    end if
-    if equip% then
-        equipment(foundSlot%) = foundItem
-        RecalculateEquipment()
-    end if
-    foundSlot% = -1
-    print_at 20, 1, space$(dungeonWidth);
-    print_at 21, 1, space$(dungeonWidth);
-    print_at 22, 1, space$(dungeonWidth - 1);
-    DrawControlHints()
-    ShowDungeonMemory()
 end function
 
 function ClearMonsters()
@@ -216,7 +330,11 @@ end function
 
 function RestoreTile(row%, column%)
     cell_text_color WHITE
-    print_at row%, column%, mid$(dungeonRows$(row% - 1), column%, 1);
+    if TreasureAt(row%, column%) >= 0 then
+        print_at row%, column%, "$";
+    else
+        print_at row%, column%, mid$(dungeonRows$(row% - 1), column%, 1);
+    end if
 end function
 
 function DespawnMonster(monsterIndex%)
@@ -301,8 +419,6 @@ function AttackMonster(monsterIndex%)
         damage% = RollAttackDamage(player.attackDice, monsters(monsterIndex%).armor)
         if damage% >= monsters(monsterIndex%).health then
             DespawnMonster(monsterIndex%)
-            gold = gold + 5
-            FindEquipment(monsterIndex%)
         else
             monsters(monsterIndex%).health = monsters(monsterIndex%).health - damage%
         end if
@@ -326,6 +442,7 @@ end function
 
 function InitPlayer()
     ClearMonsters()
+    InitTreasures()
     gameOver% = FALSE
     gameMode% = modeDungeon
     dungeonNumber% = 1
@@ -365,6 +482,9 @@ function DiscoverRoomAt(row%, column%)
     roomIndex% = RevealRoomAt(row%, column%)
     if roomIndex% >= 0 then
         SpawnBatInRoom(roomIndex%)
+        if treasureRows%(roomIndex%) > 0 then
+            print_at treasureRows%(roomIndex%), treasureColumns%(roomIndex%), "$";
+        end if
         DrawMonsters()
     end if
 end function
@@ -409,47 +529,32 @@ function DrawShop()
     cls
     print_at 1, 1, localized_shop$;
     print_at 3, 1, localized_gold$; gold;
-    print_at 5, 1, foundItem.name$;
-    print_at 6, 1, localized_price$; shopPrice;
-    print_at 8, 1, localized_current$; equipment(shopSlot%).name$;
-    print_at 10, 1, localized_equipmentStats$; equipment(shopSlot%).armor; "/"; equipment(shopSlot%).attackDice; "/"; equipment(shopSlot%).speed;
-    print_at 11, 1, "     >"; foundItem.armor; "/"; foundItem.attackDice; "/"; foundItem.speed;
-    print_at 14, 1, localized_shopBrowse$;
-    print_at 15, 1, localized_shopBuy$;
-    print_at 16, 1, localized_shopLeave$;
+    print_at 5, 1, localized_price$; shopPrice;
+    print_at 8, 1, localized_shopBuy$;
+    print_at 9, 1, localized_shopLeave$;
 end function
 
-function SelectShopItem()
-    FindEquipment(shopSlot%)
-    ' Shop stock is an improved version of the corresponding dungeon item.
-    if shopSlot% = slotFeet then
-        foundItem.speed = foundItem.speed + 1
-    else
-        if shopSlot% = slotMainHand then
-            foundItem.attackDice = foundItem.attackDice + 1
-        else
-            foundItem.armor = foundItem.armor + 1
-        end if
+function BuyHealing()
+    print_at 18, 1, space$(dungeonWidth);
+    if player.health >= 10 then
+        print_at 18, 1, text$("alreadyHealthy");
+        return
     end if
-    foundSlot% = -1
-end function
-
-function BuyShopItem()
     if gold < shopPrice then
         print_at 18, 1, localized_notEnough$;
         return
     end if
     gold = gold - shopPrice
-    equipment(shopSlot%) = foundItem
-    RecalculateEquipment()
+    player.health = 10
     DrawShop()
-    print_at 18, 1, localized_purchased$;
+    print_at 18, 1, text$("healed");
 end function
 
 function EnterNextDungeon()
     cls
     gameMode% = modeDungeon
     GenerateDungeon()
+    InitTreasures()
     DrawDungeon()
     ShowMessage("")
     PlacePlayerAtEntrance()
@@ -477,8 +582,6 @@ function HandleVillageInput(key)
     if gameMode% = modeVillage then
         if key = GAME_UP then
             gameMode% = modeShop
-            shopSlot% = 0
-            SelectShopItem()
             DrawShop()
             return
         end if
@@ -488,21 +591,8 @@ function HandleVillageInput(key)
         return
     end if
     if gameMode% = modeShop then
-        if key = GAME_LEFT then
-            shopSlot% = shopSlot% - 1
-            if shopSlot% < 0 then
-                shopSlot% = equipmentSlots - 1
-            end if
-            SelectShopItem()
-            DrawShop()
-        end if
-        if key = GAME_RIGHT then
-            shopSlot% = (shopSlot% + 1) mod equipmentSlots
-            SelectShopItem()
-            DrawShop()
-        end if
         if key = GAME_UP then
-            BuyShopItem()
+            BuyHealing()
         end if
         if key = GAME_DOWN then
             gameMode% = modeVillage
@@ -537,15 +627,7 @@ function HandlePlayerInput(key)
         HandleVillageInput(key)
         return
     end if
-    if foundSlot% >= 0 then
-        if key = GAME_UP then
-            ResolveEquipmentChoice(TRUE)
-        end if
-        if key = GAME_DOWN then
-            ResolveEquipmentChoice(FALSE)
-        end if
-        return
-    end if
+    treasureMessage$ = ""
     action% = turnBlocked
     if key = GAME_UP then
         action% = MovePlayer(-1, 0)
@@ -568,16 +650,16 @@ function HandlePlayerInput(key)
         end if
     end if
     if action% <> turnBlocked then
+        if treasureMessage$ <> "" and not gameOver% then
+            ShowMessage(treasureMessage$)
+        end if
         DrawStatus()
         DrawPlayer()
-        if foundSlot% >= 0 and not gameOver% then
-            DrawEquipmentChoice()
-        end if
     end if
 end function
 
 function MovePlayer(rowStep, columnStep)
-    local nextRow%, nextColumn%, tile$, monsterIndex%
+    local nextRow%, nextColumn%, tile$, monsterIndex%, treasureIndex%
     if gameOver% or player.health <= 0 then
         return turnBlocked
     end if
@@ -602,6 +684,10 @@ function MovePlayer(rowStep, columnStep)
         player.column = nextColumn%
         if tile$ = dungeonDoor$ then
             DiscoverRoomAt(player.row, player.column)
+        end if
+        treasureIndex% = TreasureAt(player.row, player.column)
+        if treasureIndex% >= 0 then
+            CollectTreasure(treasureIndex%)
         end if
         DrawPlayer()
         return turnMoved

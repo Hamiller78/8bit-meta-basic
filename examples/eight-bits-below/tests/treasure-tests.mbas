@@ -1,0 +1,47 @@
+uses "../source/characters.mbas"
+uses "../source/dungeon.mbas"
+
+test ThreeTreasuresOccupyDistinctRoomsAndReset()
+    local roomIndex, rowIndex, treasureCount
+    for rowIndex = 0 to dungeonHeight - 1
+        dungeonRows$(rowIndex) = string$(dungeonFloor$, dungeonWidth)
+    next rowIndex
+    for roomIndex = 0 to numRooms - 1
+        rooms(roomIndex).x% = roomIndex * 2 + 1
+        rooms(roomIndex).y% = 1
+        rooms(roomIndex).width% = 3
+        rooms(roomIndex).height% = 3
+    next roomIndex
+    set_rnd(0, 0, 0)
+    InitTreasures()
+    treasureCount = 0
+    for roomIndex = 0 to numRooms - 1
+        if treasureRows%(roomIndex) > 0 then
+            treasureCount = treasureCount + 1
+            assert_eq roomIndex * 2 + 2, treasureColumns%(roomIndex)
+        end if
+    next roomIndex
+    assert_eq 3, treasureCount
+    assert_eq 2, treasureRows%(0)
+    assert_eq 2, treasureRows%(9)
+    assert_eq 2, treasureRows%(8)
+    set_rnd(0.99, 0.99, 0.99)
+    InitTreasures()
+    assert_eq 0, treasureRows%(0)
+    assert_eq 2, treasureRows%(7)
+    assert_eq 2, treasureRows%(8)
+    assert_eq 2, treasureRows%(9)
+end test
+
+test ThreeTiersCoverEverySlot()
+    local slot, tier
+    InitEquipment()
+    for slot = 0 to equipmentSlots - 1
+        for tier = 1 to 3
+            FindEquipment(slot, tier)
+            assert_eq tier, foundItem.tier
+            assert_eq tier, foundItem.armor + foundItem.attackDice + foundItem.speed
+        next tier
+    next slot
+end test
+

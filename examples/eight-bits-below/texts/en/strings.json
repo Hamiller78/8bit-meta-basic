@@ -3,11 +3,11 @@
   "gold": "GOLD: ",
   "villageShop": "UP: VISIT SHOP",
   "villageEnter": "DOWN: NEXT DUNGEON",
-  "shop": "EQUIPMENT SHOP",
+  "shop": "HEALER",
   "price": "PRICE: ",
   "current": "HAVE: ",
   "shopBrowse": "LEFT/RIGHT: BROWSE",
-  "shopBuy": "UP: BUY AND EQUIP",
+  "shopBuy": "UP: FULL HEAL",
   "shopLeave": "DOWN: LEAVE",
   "notEnough": "NOT ENOUGH GOLD",
   "purchased": "EQUIPPED!",
@@ -27,5 +27,10 @@
   "downSuffix": " DOWN",
   "healthSuffixPrefix": " HP:",
   "heroName": "Hero",
-  "batName": "Bat"
+  "batName": "Bat",
+  "equipped": "EQUIP: ",
+  "leftBehind": "LEAVE: ",
+  "treasureGold": "GOLD: ",
+  "alreadyHealthy": "ALREADY HEALTHY",
+  "healed": "FULLY HEALED"
 }

@@ -82,37 +82,26 @@ preserves player stats and gold, and returns the player to the village.
 Row 17 below the 16-row dungeon shows the latest attack: damage and remaining
 target health, `NO DAMAGE`, or `DOWN`. Row 18 shows player health and gold or `GAME OVER`.
 Row 19 shows the free BASIC memory in bytes sampled after the dungeon is drawn.
-The value is a snapshot, not a continuously updated measurement; the equipment
-prompt temporarily replaces it and restores it afterward. The exact meaning of
+The value is a snapshot, not a continuously updated measurement. The exact meaning of
 free memory depends on the target BASIC.
 All three lines use the dungeon's 22-column width and are cleared before shorter
 messages so old text cannot remain. Keeping them within the map width also
 avoids Atari editor wrapping that can disturb the controls below.
 
-Each defeated bat awards 5 gold and yields an item for one of six equipment slots: head, chest,
-legs, feet, main hand, or off hand. The room index determines the item, so drops
-do not consume combat random numbers. A prompt compares the new item with the
-item in the same slot. Press up to equip it, replacing and discarding the old
-item, or down to leave it. Choosing does not advance a turn; the bats take their
-normal turn after the attack and before the prompt. The comparison shows armor,
-attack dice, and speed bonuses as `A/D/S` (current > found). The player starts
-with a simple sword in the main hand. Base armor, attack dice, and speed are
-stored separately; equipment bonuses are added to produce the combat stats.
-Current health remains independent of equipment, and equipment persists between
-floors. Speed is recorded for future player movement rules; bats already use it.
+Each dungeon has three treasures (`$`) in different rooms. A treasure appears when
+its room is discovered; walk onto it to collect it once.
+Each treasure contains 1 to 10 gold and a random item for one of six
+slots: head, chest, legs, feet, main hand, or off hand. Each slot has three
+strength tiers. A better item automatically replaces the current item and a
+message announces it; equal or weaker items are left behind. The player starts
+with a tier-one sword. Equipment persists between dungeons and its bonuses are
+added to the player's base armor, attack dice, and speed. Monsters drop nothing.
 
-At the village, press up to visit the shop or down to enter the next dungeon.
-In the shop, use left and right to browse the six equipment slots, up to buy and
-equip the displayed item for 10 gold, or down to return to the village. Purchases
-replace the old item; an unaffordable purchase changes nothing. Shop items have
-one more bonus point than the corresponding dungeon drop. Gold starts at zero and
-persists between dungeons. Player-facing text, including item and character names,
-is grouped under `texts/en/`: `items.json` holds item names, `dungeons.json` holds
-dungeon descriptions, and `strings.json` holds the remaining text. Item stats and
-slot rules remain in source. Add matching resources in `texts/<language>/` to
-translate the game. Item names
-must fit their 16-character fields, character names their 20-character fields,
-and prompts the 22-column display; longer equipment and control lines are clipped.
+At the village, press up to visit the healer or down to enter the next dungeon.
+The healer restores health to its maximum of 10 for 10 gold. Full-health players
+are not charged. Gold starts at zero and persists between dungeons. Player-facing
+text is grouped under `texts/en/`; item names are in `items.json` and dungeon
+descriptions in `dungeons.json`. Item names must fit their 16-character fields.
 
 The combat tests use `SET_RND` sequences to exercise complete attacks
 deterministically on every target.
@@ -125,6 +114,7 @@ npm run launch -- atari2 --project examples/eight-bits-below --run-tests --modul
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module characters --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module campaign --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module inventory --profile release --printer-output
+npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module treasure --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module combat --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module spawn --test-screen-output --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module pursuit --profile release --printer-output

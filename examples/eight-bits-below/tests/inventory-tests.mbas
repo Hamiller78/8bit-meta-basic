@@ -1,93 +1,48 @@
 uses "../source/characters.mbas"
 uses "../source/dungeon.mbas"
 
-test StartsWithSwordAndBaseStats()
+test TreasureEquipsOnlyBetterItems()
     InitEquipment()
-    assert_eq localized_itemSimpleSword$, equipment(slotMainHand).name$
-    assert_eq 0, baseAttackDice
-    assert_eq 1, player.attackDice
-    assert_eq 0, player.armor
-    assert_eq 1, player.speed
-    assert_eq localized_itemNone$, equipment(slotHead).name$
+    ClearTreasures()
+    treasureRows%(0) = 3
+    treasureColumns%(0) = 4
+    gold = 0
+    set_rnd(0, 0, 0.5)
+    CollectTreasure(0)
+    assert_eq 2, equipment(slotHead).tier
+    assert_eq 2, player.armor
+    assert_eq 1, gold
+    assert_eq -1, TreasureAt(3, 4)
+    assert_printat attackLogRow, 1, left$(localized_equipped$ + equipment(slotHead).name$ + space$(dungeonWidth), dungeonWidth)
+    set_rnd(0.99, 0, 0)
+    CollectTreasure(1)
+    assert_eq 2, equipment(slotHead).tier
+    assert_eq 2, player.armor
+    assert_eq 11, gold
+    assert_printat attackLogRow, 1, left$(localized_leftBehind$ + foundItem.name$ + space$(dungeonWidth), dungeonWidth)
 end test
 
-test FoundItemsCoverAllSlots()
-    local slot
+test MovingOntoTreasureCollectsItOnce()
+    local rowIndex
     InitEquipment()
-    for slot = 0 to equipmentSlots - 1
-        FindEquipment(slot)
-        assert_eq slot, foundSlot%
-        assert_ne localized_itemNone$, foundItem.name$
-    next slot
-end test
-
-test EquipReplacesOnlyItsSlotAndRecalculates()
-    InitEquipment()
-    FindEquipment(slotHead)
-    ResolveEquipmentChoice(TRUE)
-    FindEquipment(slotMainHand)
-    ResolveEquipmentChoice(TRUE)
-    assert_eq localized_itemHelmet$, equipment(slotHead).name$
-    assert_eq localized_itemFineSword$, equipment(slotMainHand).name$
-    assert_eq 1, player.armor
-    assert_eq 2, player.attackDice
-    FindEquipment(slotMainHand)
-    ResolveEquipmentChoice(TRUE)
-    assert_eq 2, player.attackDice
-    assert_eq -1, foundSlot%
-end test
-
-test DeclineKeepsEquipmentAndStats()
-    InitEquipment()
+    ClearMonsters()
+    ClearTreasures()
     gameOver% = FALSE
     player.health = 10
-    FindEquipment(slotMainHand)
-    HandlePlayerInput(GAME_DOWN)
-    assert_eq localized_itemSimpleSword$, equipment(slotMainHand).name$
-    assert_eq 1, player.attackDice
-    assert_eq -1, foundSlot%
-end test
-
-test ChoiceIgnoresUnrelatedInputAndEquipKeyWorks()
-    InitEquipment()
-    gameOver% = FALSE
-    player.health = 10
-    FindEquipment(slotFeet)
-    HandlePlayerInput(GAME_LEFT)
-    assert_eq slotFeet, foundSlot%
-    HandlePlayerInput(GAME_UP)
-    assert_eq localized_itemBoots$, equipment(slotFeet).name$
-    assert_eq 2, player.speed
-    assert_eq -1, foundSlot%
-end test
-
-
-test EquipmentChoiceRestoresDungeonMemoryDisplay()
-    InitEquipment()
-    dungeonFreeMemory = 1234
-    FindEquipment(slotHead)
-    DrawEquipmentChoice()
-    ResolveEquipmentChoice(FALSE)
-    assert_eq 1234, dungeonFreeMemory
-    assert_printat memoryRow, 1, localized_memoryPrefix$ + str$(1234) + localized_memorySuffix$
-end test
-
-test EquipmentChoiceRestoresControlsAtScreenBottom()
-    cls
-    InitEquipment()
-    FindEquipment(slotHead)
-    DrawEquipmentChoice()
-    ResolveEquipmentChoice(FALSE)
-    assert_eq code(localized_moveHint$), screen_code(TEXT_ROWS - 1, 1)
-    if TEXT_ROWS > 22 then
-        assert_eq code(" "), screen_code(21, 1)
-    end if
-    if TEXT_ROWS > 23 then
-        assert_eq code(" "), screen_code(22, 1)
-    end if
-end test
-
-test ControlHintsUseScreenBottom()
-    DrawControlHints()
-    assert_printat TEXT_ROWS, 1, left$(localized_spectrumHint$ + space$(dungeonWidth - 1), dungeonWidth - 1)
+    player.row = 5
+    player.column = 4
+    player.symbol$ = "P"
+    for rowIndex = 0 to dungeonHeight - 1
+        dungeonRows$(rowIndex) = dungeonWall$ + string$(dungeonFloor$, dungeonWidth - 2) + dungeonWall$
+    next rowIndex
+    treasureRows%(0) = 5
+    treasureColumns%(0) = 5
+    gold = 0
+    set_rnd(0, 0, 0)
+    assert_eq turnMoved, MovePlayer(0, 1)
+    assert_eq 1, gold
+    assert_eq -1, TreasureAt(5, 5)
+    MovePlayer(0, -1)
+    MovePlayer(0, 1)
+    assert_eq 1, gold
 end test

@@ -3,7 +3,7 @@ import { build, loadBuildConfiguration, loadTexts } from "../src/build-configura
 
 const configPath = "examples/eight-bits-below/metabasic.json";
 const targets = ["spectrum", "atari800xl", "c64", "vic20", "agon"] as const;
-const modules = ["dungeon", "entrance", "characters", "room-state", "wall-doors", "draw-room", "discovery", "combat", "spawn", "pursuit", "turns", "exit", "inventory", "campaign"] as const;
+const modules = ["dungeon", "entrance", "characters", "room-state", "wall-doors", "draw-room", "discovery", "combat", "spawn", "pursuit", "turns", "exit", "inventory", "treasure", "campaign"] as const;
 const screenModules: readonly string[] = ["draw-room", "discovery", "spawn", "turns", "exit"];
 
 describe("Eight Bits Below", () => {
@@ -11,11 +11,11 @@ describe("Eight Bits Below", () => {
     const configuration = await loadBuildConfiguration(configPath);
     const english = await loadTexts("examples/eight-bits-below/texts", "en");
     const game = await build(configuration, { configPath, target: "apple2", readability: 0,
-      texts: { ...english, title: "PROBE TITLE", itemHelmet: "PROBE HELMET", moveHint: "PROBE MOVE" } });
+      texts: { ...english, title: "PROBE TITLE", itemHelmet1: "PROBE HELMET", moveHint: "PROBE MOVE" } });
     expect(game).toContain("PROBE TITLE");
     expect(game).toContain("PROBE HELMET");
     expect(game).toContain("PROBE MOVE");
-    expect(game).not.toContain('"HELMET"');
+    expect(game).not.toContain('"LEATHER CAP"');
   });
   for (const target of targets) {
     it(`compiles the game for ${target}`, async () => {
