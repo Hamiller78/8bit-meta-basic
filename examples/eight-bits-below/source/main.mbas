@@ -21,6 +21,7 @@ GenerateDungeon()
 DrawDungeon()
 InitPlayer()
 DrawPlayer()
+DrawLegend()
 
 DrawControlHints()
 RecordDungeonMemory()

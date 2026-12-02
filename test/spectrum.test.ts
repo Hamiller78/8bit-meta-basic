@@ -1072,25 +1072,33 @@ describe("Spectrum compiler", () => {
     const dir = await mkdtemp(join(tmpdir(), "mbas-"));
 
     try {
+      // Compile the current source into an isolated directory; do not rely on a
+      // possibly stale repository dist/ or a TypeScript loader in each child.
+      const cliDir = join(dir, "cli");
+      await execFileAsync(process.execPath, ["node_modules/typescript/bin/tsc", "--project", "tsconfig.json", "--outDir", cliDir], {
+        cwd: process.cwd()
+      });
+      await writeFile(join(cliDir, "package.json"), JSON.stringify({ type: "module" }), "utf8");
+      const cliPath = join(cliDir, "cli.js");
       const sourcePath = join(dir, "program.mbas");
       const outputPath = join(dir, "program.bas");
       const configPath = join(dir, "metabasic.json");
       await writeFile(sourcePath, 'start:\nprint "OK"\ngoto start\n', "utf8");
       await writeFile(configPath, JSON.stringify({ files: ["program.mbas"] }), "utf8");
 
-      const stdoutRun = await runCli(sourcePath, "--target", "spectrum");
+      const stdoutRun = await runCli(cliPath, sourcePath, "--target", "spectrum");
       expect(stdoutRun.stdout).toBe(['10 REM START:', '20 PRINT "OK"', "30 GO TO 10", ""].join("\n"));
       expect(stdoutRun.stderr).toBe("");
 
-      const compactRun = await runCli(sourcePath, "--target", "spectrum", "--readability", "0");
+      const compactRun = await runCli(cliPath, sourcePath, "--target", "spectrum", "--readability", "0");
       expect(compactRun.stdout).toBe(['10 PRINT "OK"', "20 GO TO 10", ""].join("\n"));
       expect(compactRun.stderr).toBe("");
 
-      const configRun = await runCli("--config", configPath, "--target", "spectrum", "--readability", "0");
+      const configRun = await runCli(cliPath, "--config", configPath, "--target", "spectrum", "--readability", "0");
       expect(configRun.stdout).toBe(compactRun.stdout);
       expect(configRun.stderr).toBe("");
 
-      const fileRun = await runCli(sourcePath, "--target", "spectrum", "-o", outputPath);
+      const fileRun = await runCli(cliPath, sourcePath, "--target", "spectrum", "-o", outputPath);
       expect(fileRun.stdout).toBe("");
       expect(fileRun.stderr).toContain("Transpiler output:");
       expect(fileRun.stderr).toContain("BASIC lines: 3 (10..30)");
@@ -1109,27 +1117,27 @@ describe("Spectrum compiler", () => {
       expect(debugInfo.labels).toEqual(expect.arrayContaining([expect.objectContaining({ name: "start", basicLine: 10 })]));
 
       const explicitDebugPath = join(dir, "custom", "map.json");
-      const explicitRun = await runCli(sourcePath, "--target", "spectrum", "--debug-info", explicitDebugPath);
+      const explicitRun = await runCli(cliPath, sourcePath, "--target", "spectrum", "--debug-info", explicitDebugPath);
       expect(explicitRun.stdout).toBe(stdoutRun.stdout);
       await expect(readFile(explicitDebugPath, "utf8")).resolves.toContain('"formatVersion": 1');
 
       const invalidPath = join(dir, "invalid.mbas");
       await writeFile(invalidPath, "else\n", "utf8");
-      await expect(runCli(invalidPath, "--target", "spectrum")).rejects.toMatchObject({
+      await expect(runCli(cliPath, invalidPath, "--target", "spectrum")).rejects.toMatchObject({
         code: 1
       });
 
-      await expect(runCli(sourcePath, "--target", "atari800xl")).resolves.toMatchObject({ stderr: "" });
-      await expect(runCli(sourcePath, "--target", "c64")).resolves.toMatchObject({ stderr: "" });
-      await expect(runCli(sourcePath, "--target", "unknown")).rejects.toMatchObject({ code: 1 });
+      await expect(runCli(cliPath, sourcePath, "--target", "atari800xl")).resolves.toMatchObject({ stderr: "" });
+      await expect(runCli(cliPath, sourcePath, "--target", "c64")).resolves.toMatchObject({ stderr: "" });
+      await expect(runCli(cliPath, sourcePath, "--target", "unknown")).rejects.toMatchObject({ code: 1 });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   }, 30_000);
 });
 
-function runCli(...args: string[]) {
-  return execFileAsync(process.execPath, ["--import", "tsx", "src/cli.ts", ...args], {
+function runCli(cliPath: string, ...args: string[]) {
+  return execFileAsync(process.execPath, [cliPath, ...args], {
     cwd: process.cwd()
   });
 }

@@ -3,8 +3,8 @@ import { build, loadBuildConfiguration, loadTexts } from "../src/build-configura
 
 const configPath = "examples/eight-bits-below/metabasic.json";
 const targets = ["spectrum", "atari800xl", "c64", "vic20", "agon"] as const;
-const modules = ["dungeon", "entrance", "characters", "room-state", "wall-doors", "draw-room", "discovery", "combat", "spawn", "pursuit", "turns", "exit", "inventory", "treasure", "campaign"] as const;
-const screenModules: readonly string[] = ["draw-room", "discovery", "spawn", "turns", "exit"];
+const modules = ["dungeon", "entrance", "characters", "room-state", "wall-doors", "draw-room", "discovery", "combat", "spawn", "pursuit", "turns", "exit", "inventory", "treasure", "legend", "campaign"] as const;
+const screenModules: readonly string[] = ["draw-room", "discovery", "spawn", "turns", "exit", "legend"];
 
 describe("Eight Bits Below", () => {
   it("uses selected resources for the title, item names, and control hints", async () => {
@@ -23,6 +23,16 @@ describe("Eight Bits Below", () => {
       const game = await build(configuration, { configPath, target, readability: 0 });
       expect(game).toContain("EIGHT BITS BELOW");
       expect(game).not.toContain("ASSERT");
+      if (target === "vic20") {
+        expect(game).not.toContain("P HERO");
+        expect(game).not.toContain("P PLAYER");
+      } else if (target === "spectrum") {
+        expect(game).toContain("P HERO");
+        expect(game).not.toContain("P PLAYER");
+      } else {
+        expect(game).toContain("P PLAYER");
+        expect(game).not.toContain("P HERO");
+      }
     }, 120_000);
 
     for (const module of modules) {

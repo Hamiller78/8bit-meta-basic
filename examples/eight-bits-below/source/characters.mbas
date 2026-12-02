@@ -139,6 +139,7 @@ function RecalculateEquipment()
         player.attackDice = player.attackDice + equipment(slot).attackDice
         player.speed = player.speed + equipment(slot).speed
     next slot
+    DrawLegendStats()
 end function
 
 function InitEquipment()
@@ -299,6 +300,67 @@ function TreasureAt(row%, column%)
         end if
     next index
     return -1
+end function
+
+const localized_legendHead$ = text$("legendHead")
+const localized_legendChest$ = text$("legendChest")
+const localized_legendLegs$ = text$("legendLegs")
+const localized_legendFeet$ = text$("legendFeet")
+const localized_legendMain$ = text$("legendMain")
+const localized_legendOff$ = text$("legendOff")
+const localized_legendArmorShort$ = text$("legendArmorShort")
+const localized_legendDiceShort$ = text$("legendDiceShort")
+const localized_legendSpeedShort$ = text$("legendSpeedShort")
+const legendColumn = dungeonWidth + 2
+
+function DrawLegend()
+    if TEXT_COLUMNS >= 40 then
+        cell_text_color WHITE
+        print_at 1, legendColumn, text$("legendPlayer");
+        print_at 2, legendColumn, text$("legendBat");
+        print_at 3, legendColumn, text$("legendTreasure");
+        print_at 4, legendColumn, text$("legendWall");
+        print_at 5, legendColumn, text$("legendFloor");
+        print_at 6, legendColumn, text$("legendDoor");
+        print_at 7, legendColumn, text$("legendEntrance");
+        print_at 8, legendColumn, text$("legendExit");
+        print_at 9, legendColumn, text$("legendBatStats");
+        print_at 10, legendColumn, text$("legendHero");
+    else
+        if TEXT_COLUMNS >= 32 then
+            cell_text_color WHITE
+            print_at 1, legendColumn, text$("legendPlayerShort");
+            print_at 2, legendColumn, text$("legendBat");
+            print_at 3, legendColumn, text$("legendTreasureShort");
+            print_at 4, legendColumn, text$("legendWall");
+            print_at 5, legendColumn, text$("legendFloor");
+            print_at 6, legendColumn, text$("legendDoor");
+            print_at 7, legendColumn, text$("legendEntranceShort");
+            print_at 8, legendColumn, text$("legendExit");
+            print_at 9, legendColumn, text$("legendBatStatsShort");
+            print_at 10, legendColumn, text$("legendBatStatsShort2");
+            print_at 11, legendColumn, text$("legendHeroShort");
+        end if
+    end if
+    DrawLegendStats()
+end function
+
+function DrawLegendStats()
+    if TEXT_COLUMNS >= 40 then
+        print_at 11, legendColumn, left$(str$(player.armor) + "/" + str$(player.attackDice) + "/" + str$(player.speed) + space$(16), 16);
+        print_at 12, legendColumn, left$(localized_legendHead$ + equipment(slotHead).name$ + space$(16), 16);
+        print_at 13, legendColumn, left$(localized_legendChest$ + equipment(slotChest).name$ + space$(16), 16);
+        print_at 14, legendColumn, left$(localized_legendLegs$ + equipment(slotLegs).name$ + space$(16), 16);
+        print_at 15, legendColumn, left$(localized_legendFeet$ + equipment(slotFeet).name$ + space$(16), 16);
+        print_at 16, legendColumn, left$(localized_legendMain$ + equipment(slotMainHand).name$ + space$(16), 16);
+        print_at 17, legendColumn, left$(localized_legendOff$ + equipment(slotOffHand).name$ + space$(16), 16);
+    else
+        if TEXT_COLUMNS >= 32 then
+            print_at 12, legendColumn, left$(localized_legendArmorShort$ + str$(player.armor) + space$(8), 8);
+            print_at 13, legendColumn, left$(localized_legendDiceShort$ + str$(player.attackDice) + space$(8), 8);
+            print_at 14, legendColumn, left$(localized_legendSpeedShort$ + str$(player.speed) + space$(8), 8);
+        end if
+    end if
 end function
 
 function DrawControlHints()
@@ -558,6 +620,7 @@ function EnterNextDungeon()
     DrawDungeon()
     ShowMessage("")
     PlacePlayerAtEntrance()
+    DrawLegend()
     DrawControlHints()
     DrawStatus()
     RecordDungeonMemory()

@@ -1,0 +1,41 @@
+uses "../source/characters.mbas"
+uses "../source/dungeon.mbas"
+
+test LegendFitsAndUpdatesEquipment()
+    local column%
+    column% = legendColumn
+    cls
+    InitEquipment()
+    DrawLegend()
+    if TEXT_COLUMNS >= 32 then
+        assert_eq code("P"), screen_code(1, column%)
+        assert_eq code("B"), screen_code(2, column%)
+        assert_eq code("$"), screen_code(3, column%)
+        assert_eq code("<"), screen_code(7, column%)
+        assert_eq code(">"), screen_code(8, column%)
+        assert_eq code("B"), screen_code(9, column%)
+    end if
+    if TEXT_COLUMNS >= 32 and TEXT_COLUMNS < 40 then
+        assert_eq code("0"), screen_code(12, column% + 4)
+        FindEquipment(slotHead, 2)
+        equipment(slotHead) = foundItem
+        RecalculateEquipment()
+        assert_eq code("2"), screen_code(12, column% + 4)
+    end if
+    if TEXT_COLUMNS >= 40 then
+        assert_eq code("H"), screen_code(12, column%)
+        assert_eq code("N"), screen_code(12, column% + 2)
+        FindEquipment(slotHead, 2)
+        equipment(slotHead) = foundItem
+        RecalculateEquipment()
+        assert_eq code("I"), screen_code(12, column% + 2)
+    end if
+end test
+
+test LegendLeavesMapUntouched()
+    cls
+    print_at 1, dungeonWidth, "X";
+    InitEquipment()
+    DrawLegend()
+    assert_eq code("X"), screen_code(1, dungeonWidth)
+end test

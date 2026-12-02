@@ -88,6 +88,14 @@ All three lines use the dungeon's 22-column width and are cleared before shorter
 messages so old text cannot remain. Keeping them within the map width also
 avoids Atari editor wrapping that can disturb the controls below.
 
+On screens at least 32 columns wide, a legend appears beside the map. The
+32-column layout uses short labels for the map symbols, bat stats, and the
+hero's armor, attack dice, and speed. Screens of 40 columns or more also show
+all six equipped items; long names are clipped to fit. The labels H, C, L, F,
+M, and O mean head, chest, legs, feet, main hand, and off hand. Player stats
+and items update when equipment changes. The 22-column VIC-20 uses the original
+map and status layout without a legend.
+
 Each dungeon has three treasures (`$`) in different rooms. A treasure appears when
 its room is discovered; walk onto it to collect it once.
 Each treasure contains 1 to 10 gold and a random item for one of six
@@ -113,6 +121,7 @@ npm run launch -- atari2 --project examples/eight-bits-below --run-tests --modul
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module entrance --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module characters --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module campaign --profile release --printer-output
+npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module legend --test-screen-output --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module inventory --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module treasure --profile release --printer-output
 npm run launch -- atari2 --project examples/eight-bits-below --run-tests --module combat --profile release --printer-output
