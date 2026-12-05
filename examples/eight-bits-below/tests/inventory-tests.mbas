@@ -7,42 +7,17 @@ test TreasureEquipsOnlyBetterItems()
     treasureRows%(0) = 3
     treasureColumns%(0) = 4
     gold = 0
-    set_rnd(0, 0, 0.5)
+    dungeonNumber% = 3
+    set_rnd(0, 0, 0.1)
     CollectTreasure(0)
     assert_eq 2, equipment(slotHead).tier
     assert_eq 2, player.armor
     assert_eq 1, gold
-    assert_eq -1, TreasureAt(3, 4)
-    assert_printat attackLogRow, 1, left$(localized_equipped$ + equipment(slotHead).name$ + space$(dungeonWidth), dungeonWidth)
-    set_rnd(0.99, 0, 0)
+    assert_printat attackLogRow, 1, left$(localized_equipped$ + localized_itemHelmet2$ + space$(dungeonWidth), dungeonWidth)
+    set_rnd(0.99, 0, 0.5)
     CollectTreasure(1)
     assert_eq 2, equipment(slotHead).tier
     assert_eq 2, player.armor
     assert_eq 11, gold
-    assert_printat attackLogRow, 1, left$(localized_leftBehind$ + foundItem.name$ + space$(dungeonWidth), dungeonWidth)
-end test
-
-test MovingOntoTreasureCollectsItOnce()
-    local rowIndex
-    InitEquipment()
-    ClearMonsters()
-    ClearTreasures()
-    gameOver% = FALSE
-    player.health = 10
-    player.row = 5
-    player.column = 4
-    player.symbol$ = "P"
-    for rowIndex = 0 to dungeonHeight - 1
-        dungeonRows$(rowIndex) = dungeonWall$ + string$(dungeonFloor$, dungeonWidth - 2) + dungeonWall$
-    next rowIndex
-    treasureRows%(0) = 5
-    treasureColumns%(0) = 5
-    gold = 0
-    set_rnd(0, 0, 0)
-    assert_eq turnMoved, MovePlayer(0, 1)
-    assert_eq 1, gold
-    assert_eq -1, TreasureAt(5, 5)
-    MovePlayer(0, -1)
-    MovePlayer(0, 1)
-    assert_eq 1, gold
+    assert_printat attackLogRow, 1, left$(localized_leftBehind$ + localized_itemHelmet1$ + space$(dungeonWidth), dungeonWidth)
 end test

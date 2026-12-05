@@ -3,8 +3,8 @@ import { build, loadBuildConfiguration, loadTexts } from "../src/build-configura
 
 const configPath = "examples/eight-bits-below/metabasic.json";
 const targets = ["spectrum", "atari800xl", "c64", "vic20", "agon"] as const;
-const modules = ["dungeon", "entrance", "characters", "room-state", "wall-doors", "draw-room", "discovery", "combat", "spawn", "pursuit", "turns", "exit", "inventory", "treasure", "legend", "campaign"] as const;
-const screenModules: readonly string[] = ["draw-room", "discovery", "spawn", "turns", "exit", "legend"];
+const modules = ["dungeon", "entrance", "characters", "room-state", "wall-doors", "draw-room", "discovery", "dice", "combat", "attack-report", "monster-report", "monster-types", "spawn", "spawn-placement", "spawn-revisit", "pursuit", "turns", "roll-screen", "exit", "inventory", "pickup", "treasure", "treasure-tier", "legend", "campaign"] as const;
+const screenModules: readonly string[] = ["draw-room", "discovery", "spawn", "spawn-placement", "spawn-revisit", "turns", "roll-screen", "exit", "legend"];
 
 describe("Eight Bits Below", () => {
   it("uses selected resources for the title, item names, and control hints", async () => {

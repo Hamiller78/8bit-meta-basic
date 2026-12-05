@@ -6,6 +6,9 @@ test LegendFitsAndUpdatesEquipment()
     column% = legendColumn
     cls
     InitEquipment()
+    ClearMonsters()
+    InitBat(0, 2, 2)
+    legendMonsterIndex% = 0
     DrawLegend()
     if TEXT_COLUMNS >= 32 then
         assert_eq code("P"), screen_code(1, column%)
@@ -13,22 +16,22 @@ test LegendFitsAndUpdatesEquipment()
         assert_eq code("$"), screen_code(3, column%)
         assert_eq code("<"), screen_code(7, column%)
         assert_eq code(">"), screen_code(8, column%)
-        assert_eq code("B"), screen_code(9, column%)
+        assert_eq code("H"), screen_code(9, column%)
     end if
     if TEXT_COLUMNS >= 32 and TEXT_COLUMNS < 40 then
-        assert_eq code("0"), screen_code(12, column% + 4)
+        assert_eq code("0"), screen_code(13, column% + 4)
         FindEquipment(slotHead, 2)
         equipment(slotHead) = foundItem
         RecalculateEquipment()
-        assert_eq code("2"), screen_code(12, column% + 4)
+        assert_eq code("2"), screen_code(13, column% + 4)
     end if
     if TEXT_COLUMNS >= 40 then
-        assert_eq code("H"), screen_code(12, column%)
-        assert_eq code("N"), screen_code(12, column% + 2)
+        assert_eq code("H"), screen_code(14, column%)
+        assert_eq code("N"), screen_code(14, column% + 2)
         FindEquipment(slotHead, 2)
         equipment(slotHead) = foundItem
         RecalculateEquipment()
-        assert_eq code("I"), screen_code(12, column% + 2)
+        assert_eq code("I"), screen_code(14, column% + 2)
     end if
 end test
 
@@ -38,4 +41,40 @@ test LegendLeavesMapUntouched()
     InitEquipment()
     DrawLegend()
     assert_eq code("X"), screen_code(1, dungeonWidth)
+end test
+
+test LegendDividerSpansTheSidebar()
+    local row, dividerColumn%
+    dividerColumn% = dungeonWidth + 2
+    cls
+    if TEXT_COLUMNS >= 32 then
+        for row = 1 to 19
+            print_at row, dividerColumn% - 1, "XXX";
+        next row
+    end if
+    DrawLegend()
+    if TEXT_COLUMNS >= 32 then
+        for row = 1 to 19
+            assert_eq code("*"), screen_code(row, dividerColumn%)
+            assert_eq code(" "), screen_code(row, dividerColumn% - 1)
+            assert_eq code(" "), screen_code(row, dividerColumn% + 1)
+        next row
+        assert_eq code(" "), screen_code(20, dividerColumn%)
+    end if
+end test
+
+test LegendShowsSelectedMonster()
+    local column%
+    column% = legendColumn
+    cls
+    ClearMonsters()
+    InitMonster(0, 3, 3, 7)
+    legendMonsterIndex% = 0
+    DrawLegend()
+    if TEXT_COLUMNS >= 32 then
+        assert_eq code("D"), screen_code(2, column%)
+        assert_eq code("H"), screen_code(9, column%)
+        assert_eq code("A"), screen_code(10, column%)
+        assert_eq code("D"), screen_code(11, column%)
+    end if
 end test

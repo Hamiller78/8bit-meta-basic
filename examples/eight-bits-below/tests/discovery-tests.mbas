@@ -35,7 +35,7 @@ test EntranceRevealsOnlyItsRoom()
     assert_true rooms(0).isDiscovered%
     assert_false rooms(1).isDiscovered%
     assert_false rooms(2).isDiscovered%
-    assert_eq code("B"), screen_code(2, 2)
+    assert_eq code("R"), screen_code(2, 2)
     assert_eq code(" "), screen_code(2, 6)
     assert_eq code(" "), screen_code(2, 10)
     assert_eq code("P"), screen_code(3, 1)
@@ -52,7 +52,7 @@ test DoorRevealsOneRoomWithoutFollowingFurtherDoors()
     assert_true rooms(1).isDiscovered%
     assert_false rooms(2).isDiscovered%
     assert_eq code("<"), screen_code(3, 1)
-    assert_eq code("B"), screen_code(2, 6)
+    assert_eq code("R"), screen_code(2, 6)
     assert_eq code("+"), screen_code(3, 9)
     assert_eq code(" "), screen_code(2, 10)
     assert_eq code("P"), screen_code(3, 5)
@@ -62,7 +62,7 @@ test DoorRevealsOneRoomWithoutFollowingFurtherDoors()
     assert_false rooms(2).isDiscovered%
     MovePlayer(0, 1)
     assert_true rooms(2).isDiscovered%
-    assert_eq code("B"), screen_code(2, 10)
+    assert_eq code("R"), screen_code(2, 10)
     MovePlayer(0, -1)
     assert_true rooms(2).isDiscovered%
 end test
@@ -108,7 +108,7 @@ test HorizontalDoorRevealsRoomBelow()
     assert_eq 5, player.row
     assert_eq 3, player.column
     assert_true rooms(1).isDiscovered%
-    assert_eq code("B"), screen_code(6, 2)
+    assert_eq code("R"), screen_code(6, 2)
 end test
 
 test SharedWallCoordinatesStillRequireTheRoomSpan()
@@ -131,8 +131,8 @@ test RedrawKeepsDiscoveredRoomsAndControls()
     DrawDungeon()
     DrawMonsters()
     DrawPlayer()
-    assert_eq code("B"), screen_code(2, 2)
-    assert_eq code("B"), screen_code(2, 6)
+    assert_eq code("R"), screen_code(2, 2)
+    assert_eq code("R"), screen_code(2, 6)
     assert_eq code(" "), screen_code(2, 10)
     assert_eq code("H"), screen_code(TEXT_ROWS - 1, 1)
     assert_eq code("P"), screen_code(3, 5)

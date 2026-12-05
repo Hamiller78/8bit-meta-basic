@@ -5,7 +5,9 @@ function PrepareSpawnTest()
     local rowIndex, roomIndex
     program_mode
     ClearMonsters()
+    ClearTreasures()
     gameOver% = FALSE
+    dungeonNumber% = 1
     player.row = 3
     player.column = 1
     player.health = 10
@@ -33,7 +35,7 @@ function PrepareSpawnTest()
     cls
 end function
 
-test DiscoverySpawnsOneBatInsideEachNewRoom()
+test DiscoverySpawnsOneRatInsideEachNewRoom()
     PrepareSpawnTest()
     DiscoverRoomAt(3, 1)
     assert_true rooms(0).isDiscovered%
@@ -41,36 +43,12 @@ test DiscoverySpawnsOneBatInsideEachNewRoom()
     assert_eq 2, monsters(0).row
     assert_eq 2, monsters(0).column
     assert_eq 0, monsters(1).health
-    assert_eq code("B"), screen_code(2, 2)
+    assert_eq code("R"), screen_code(2, 2)
     assert_eq ".", mid$(dungeonRows$(1), 2, 1)
     DiscoverRoomAt(3, 5)
     assert_eq 2, monsters(1).health
     assert_eq 2, monsters(1).row
     assert_eq 6, monsters(1).column
-    assert_eq code("B"), screen_code(2, 2)
-    assert_eq code("B"), screen_code(2, 6)
-end test
-
-test RevisitingADiscoveredRoomDoesNotRespawnItsBat()
-    PrepareSpawnTest()
-    DiscoverRoomAt(3, 1)
-    DespawnMonster(0)
-    DiscoverRoomAt(3, 1)
-    assert_eq 0, monsters(0).health
-    assert_eq -1, MonsterAt(2, 2)
-    assert_eq code("."), screen_code(2, 2)
-end test
-
-test SpawnSkipsThePlayerWallsAndOccupiedTiles()
-    PrepareSpawnTest()
-    player.row = 2
-    player.column = 2
-    InitBat(1, 2, 3)
-    dungeonRows$(1) = "#..##...#" + string$("#", 13)
-    DiscoverRoomAt(3, 1)
-    assert_eq 3, monsters(0).row
-    assert_eq 2, monsters(0).column
-    assert_eq 2, monsters(1).row
-    assert_eq 3, monsters(1).column
-    assert_eq code("B"), screen_code(3, 2)
+    assert_eq code("R"), screen_code(2, 2)
+    assert_eq code("R"), screen_code(2, 6)
 end test

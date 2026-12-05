@@ -1,0 +1,58 @@
+uses "../source/characters.mbas"
+uses "../source/dungeon.mbas"
+
+test TierChancesFollowDungeonDepth()
+    local stage
+    InitEquipment()
+    ClearTreasures()
+    dungeonNumber% = 1
+    set_rnd(0, 0, 0)
+    CollectTreasure(0)
+    assert_eq 1, foundItem.tier
+    set_rnd(0, 0, 0.99)
+    CollectTreasure(0)
+    assert_eq 1, foundItem.tier
+    dungeonNumber% = 2
+    set_rnd(0, 0, 0.1)
+    CollectTreasure(0)
+    assert_eq 2, foundItem.tier
+    set_rnd(0, 0, 0.2)
+    CollectTreasure(0)
+    assert_eq 1, foundItem.tier
+    dungeonNumber% = 3
+    set_rnd(0, 0, 0.3)
+    CollectTreasure(0)
+    assert_eq 2, foundItem.tier
+    set_rnd(0, 0, 0.4)
+    CollectTreasure(0)
+    assert_eq 1, foundItem.tier
+    for stage = 4 to 8
+        dungeonNumber% = stage
+        set_rnd(0, 0, (12 - stage) / 10 + 0.01)
+        CollectTreasure(0)
+        assert_eq 1, foundItem.tier
+        set_rnd(0, 0, (13 - stage) / 10 + 0.01)
+        CollectTreasure(0)
+        assert_eq 3, foundItem.tier
+        set_rnd(0, 0, 0.3)
+        CollectTreasure(0)
+        assert_eq 2, foundItem.tier
+    next stage
+end test
+
+test ChestsAwardDepthAppropriateItemsAndGold()
+    InitEquipment()
+    ClearTreasures()
+    dungeonNumber% = 1
+    gold = 0
+    set_rnd(0, 0, 0.99)
+    CollectTreasure(0)
+    assert_eq 1, foundItem.tier
+    assert_eq 1, gold
+    dungeonNumber% = 8
+    set_rnd(0.99, 0, 0.99)
+    CollectTreasure(1)
+    assert_eq 3, foundItem.tier
+    assert_eq 3, equipment(slotHead).tier
+    assert_eq 11, gold
+end test

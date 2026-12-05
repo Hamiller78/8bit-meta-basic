@@ -18,10 +18,12 @@ test ExitResetsRoomsAndMonstersButPreservesPlayerAndControls()
     next roomIndex
     player.row = 4
     player.column = dungeonWidth - 1
+    InitEquipment()
+    baseArmor = 2
+    baseAttackDice = 2
+    baseSpeed = 2
+    RecalculateEquipment()
     player.health = 7
-    player.armor = 2
-    player.attackDice = 3
-    player.speed = 2
     player.symbol$ = "P"
     player.name$ = "Explorer"
     cls
@@ -60,7 +62,7 @@ test ExitResetsRoomsAndMonstersButPreservesPlayerAndControls()
     assert_eq dungeonWallRow$, dungeonRows$(0)
     assert_eq 7, player.health
     assert_eq 2, player.armor
-    assert_eq 3, player.attackDice
+    assert_eq 4, player.attackDice
     assert_eq 2, player.speed
     assert_eq "Explorer", player.name$
     assert_false gameOver%

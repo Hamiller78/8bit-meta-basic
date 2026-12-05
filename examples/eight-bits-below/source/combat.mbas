@@ -1,11 +1,15 @@
+attackRolls$ = ""
+
 ' Roll one six-sided die per attack die. Sixes are separate armor-piercing hits.
 function RollAttackDamage(attackDice%, armor%)
     local diceLeft%, roll%, hits%, criticalHits%, damage%
+    attackRolls$ = ""
     diceLeft% = attackDice%
     hits% = 0
     criticalHits% = 0
     while diceLeft% > 0
         roll% = int(rnd() * 6) + 1
+        attackRolls$ = attackRolls$ + mid$("123456", roll%, 1)
         if roll% = 6 then
             criticalHits% = criticalHits% + 1
         else

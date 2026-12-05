@@ -45,11 +45,25 @@ const localized_healthPrefix$ = text$("healthPrefix")
 const localized_goldShortPrefix$ = text$("goldShortPrefix")
 const localized_gameOver$ = text$("gameOver")
 const localized_noDamage$ = text$("noDamage")
+const localized_attackNoDamage$ = text$("attackNoDamage")
+const localized_rollsPrefix$ = text$("rollsPrefix")
 const localized_downSuffix$ = text$("downSuffix")
 const localized_healthSuffixPrefix$ = text$("healthSuffixPrefix")
 const localized_batName$ = text$("batName")
+const localized_ratName$ = text$("ratName")
+const localized_impName$ = text$("impName")
+const localized_skeletonName$ = text$("skeletonName")
+const localized_orcName$ = text$("orcName")
+const localized_wolfName$ = text$("wolfName")
+const localized_ogreName$ = text$("ogreName")
+const localized_demonName$ = text$("demonName")
+const localized_monsterHealth$ = text$("monsterHealth")
+const localized_monsterArmor$ = text$("monsterArmor")
+const localized_monsterDice$ = text$("monsterDice")
+const localized_monsterSpeed$ = text$("monsterSpeed")
 const localized_heroName$ = text$("heroName")
 const localized_village$ = text$("village")
+const localized_attackGained$ = text$("attackGained")
 const localized_gold$ = text$("gold")
 const localized_villageShop$ = text$("villageShop")
 const localized_villageEnter$ = text$("villageEnter")
@@ -65,6 +79,7 @@ const numMonsters = numRooms
 const attackLogRow = dungeonHeight + 1
 const statusRow = dungeonHeight + 2
 const memoryRow = dungeonHeight + 3
+const playerAttackRow = TEXT_ROWS - 2
 
 enum TurnAction
     turnBlocked
@@ -75,16 +90,16 @@ end enum
 
 gameOver% = FALSE
 activeMonsterCount% = 0
+legendMonsterIndex% = -1
 const dungeonCount = 8
 const modeDungeon = 0
 const modeVillage = 1
 const modeShop = 2
 const modeVictory = 3
-const shopPrice = 10
+healingPrice = 10
 dungeonNumber% = 1
 gameMode% = modeDungeon
 gold = 0
-shopSlot% = 0
 dungeonFreeMemory = 0
 treasureMessage$ = ""
 
@@ -236,7 +251,18 @@ function CollectTreasure(roomIndex%)
     amount% = int(rnd() * 10) + 1
     gold = gold + amount%
     slot% = int(rnd() * equipmentSlots)
-    tier% = int(rnd() * 3) + 1
+    ' Ten equally likely buckets; deeper dungeons unlock better tiers.
+    amount% = int(rnd() * 10)
+    tier% = 1
+    if dungeonNumber% >= 2 and amount% < 2 then
+        tier% = 2
+    end if
+    if dungeonNumber% >= 3 and amount% < 4 then
+        tier% = 2
+    end if
+    if dungeonNumber% >= 4 and amount% >= 13 - dungeonNumber% then
+        tier% = 3
+    end if
     FindEquipment(slot%, tier%)
     if foundItem.tier > equipment(slot%).tier then
         equipment(slot%) = foundItem
@@ -311,54 +337,75 @@ const localized_legendOff$ = text$("legendOff")
 const localized_legendArmorShort$ = text$("legendArmorShort")
 const localized_legendDiceShort$ = text$("legendDiceShort")
 const localized_legendSpeedShort$ = text$("legendSpeedShort")
-const legendColumn = dungeonWidth + 2
+const legendColumn = dungeonWidth + 4
 
 function DrawLegend()
+    local row
+    if TEXT_COLUMNS >= 32 then
+        cell_text_color WHITE
+        for row = 1 to 19
+            print_at row, dungeonWidth + 1, " * ";
+        next row
+    end if
     if TEXT_COLUMNS >= 40 then
         cell_text_color WHITE
         print_at 1, legendColumn, text$("legendPlayer");
-        print_at 2, legendColumn, text$("legendBat");
         print_at 3, legendColumn, text$("legendTreasure");
         print_at 4, legendColumn, text$("legendWall");
         print_at 5, legendColumn, text$("legendFloor");
         print_at 6, legendColumn, text$("legendDoor");
         print_at 7, legendColumn, text$("legendEntrance");
         print_at 8, legendColumn, text$("legendExit");
-        print_at 9, legendColumn, text$("legendBatStats");
-        print_at 10, legendColumn, text$("legendHero");
+        print_at 12, legendColumn, text$("legendHero");
     else
         if TEXT_COLUMNS >= 32 then
             cell_text_color WHITE
             print_at 1, legendColumn, text$("legendPlayerShort");
-            print_at 2, legendColumn, text$("legendBat");
             print_at 3, legendColumn, text$("legendTreasureShort");
             print_at 4, legendColumn, text$("legendWall");
-            print_at 5, legendColumn, text$("legendFloor");
+            print_at 5, legendColumn, text$("legendFloorShort");
             print_at 6, legendColumn, text$("legendDoor");
             print_at 7, legendColumn, text$("legendEntranceShort");
             print_at 8, legendColumn, text$("legendExit");
-            print_at 9, legendColumn, text$("legendBatStatsShort");
-            print_at 10, legendColumn, text$("legendBatStatsShort2");
-            print_at 11, legendColumn, text$("legendHeroShort");
+            print_at 12, legendColumn, text$("legendHeroShort");
         end if
     end if
+    DrawMonsterLegend()
     DrawLegendStats()
+end function
+
+function DrawMonsterLegend()
+    if TEXT_COLUMNS >= 32 then
+        if legendMonsterIndex% >= 0 then
+            if TEXT_COLUMNS >= 40 then
+                print_at 2, legendColumn, left$(monsters(legendMonsterIndex%).symbol$ + " " + monsters(legendMonsterIndex%).name$ + space$(14), 14);
+                print_at 9, legendColumn, left$(localized_monsterHealth$ + str$(monsters(legendMonsterIndex%).health) + space$(14), 14);
+                print_at 10, legendColumn, left$(localized_monsterArmor$ + str$(monsters(legendMonsterIndex%).armor) + space$(14), 14);
+                print_at 11, legendColumn, left$(localized_monsterDice$ + str$(monsters(legendMonsterIndex%).attackDice) + localized_monsterSpeed$ + str$(monsters(legendMonsterIndex%).speed) + space$(14), 14);
+            else
+                print_at 2, legendColumn, left$(monsters(legendMonsterIndex%).symbol$ + " " + monsters(legendMonsterIndex%).name$ + space$(6), 6);
+                print_at 9, legendColumn, left$(localized_monsterHealth$ + str$(monsters(legendMonsterIndex%).health) + space$(6), 6);
+                print_at 10, legendColumn, left$(localized_monsterArmor$ + str$(monsters(legendMonsterIndex%).armor) + space$(6), 6);
+                print_at 11, legendColumn, left$(localized_monsterDice$ + str$(monsters(legendMonsterIndex%).attackDice) + localized_monsterSpeed$ + str$(monsters(legendMonsterIndex%).speed) + space$(6), 6);
+            end if
+        end if
+    end if
 end function
 
 function DrawLegendStats()
     if TEXT_COLUMNS >= 40 then
-        print_at 11, legendColumn, left$(str$(player.armor) + "/" + str$(player.attackDice) + "/" + str$(player.speed) + space$(16), 16);
-        print_at 12, legendColumn, left$(localized_legendHead$ + equipment(slotHead).name$ + space$(16), 16);
-        print_at 13, legendColumn, left$(localized_legendChest$ + equipment(slotChest).name$ + space$(16), 16);
-        print_at 14, legendColumn, left$(localized_legendLegs$ + equipment(slotLegs).name$ + space$(16), 16);
-        print_at 15, legendColumn, left$(localized_legendFeet$ + equipment(slotFeet).name$ + space$(16), 16);
-        print_at 16, legendColumn, left$(localized_legendMain$ + equipment(slotMainHand).name$ + space$(16), 16);
-        print_at 17, legendColumn, left$(localized_legendOff$ + equipment(slotOffHand).name$ + space$(16), 16);
+        print_at 13, legendColumn, left$(str$(player.armor) + "/" + str$(player.attackDice) + "/" + str$(player.speed) + space$(14), 14);
+        print_at 14, legendColumn, left$(localized_legendHead$ + equipment(slotHead).name$ + space$(14), 14);
+        print_at 15, legendColumn, left$(localized_legendChest$ + equipment(slotChest).name$ + space$(14), 14);
+        print_at 16, legendColumn, left$(localized_legendLegs$ + equipment(slotLegs).name$ + space$(14), 14);
+        print_at 17, legendColumn, left$(localized_legendFeet$ + equipment(slotFeet).name$ + space$(14), 14);
+        print_at 18, legendColumn, left$(localized_legendMain$ + equipment(slotMainHand).name$ + space$(14), 14);
+        print_at 19, legendColumn, left$(localized_legendOff$ + equipment(slotOffHand).name$ + space$(14), 14);
     else
         if TEXT_COLUMNS >= 32 then
-            print_at 12, legendColumn, left$(localized_legendArmorShort$ + str$(player.armor) + space$(8), 8);
-            print_at 13, legendColumn, left$(localized_legendDiceShort$ + str$(player.attackDice) + space$(8), 8);
-            print_at 14, legendColumn, left$(localized_legendSpeedShort$ + str$(player.speed) + space$(8), 8);
+            print_at 13, legendColumn, left$(localized_legendArmorShort$ + str$(player.armor) + space$(6), 6);
+            print_at 14, legendColumn, left$(localized_legendDiceShort$ + str$(player.attackDice) + space$(6), 6);
+            print_at 15, legendColumn, left$(localized_legendSpeedShort$ + str$(player.speed) + space$(6), 6);
         end if
     end if
 end function
@@ -376,6 +423,7 @@ function ClearMonsters()
         monsters(monsterIndex).column = 0
     next monsterIndex
     activeMonsterCount% = 0
+    legendMonsterIndex% = -1
 end function
 
 function MonsterAt(row%, column%)
@@ -438,40 +486,107 @@ function DrawStatus()
 end function
 
 function ReportAttack(attacker$, target$, damage%, health%)
-    local message$
     ' Spectrum and Atari slices must not extend beyond a short name.
-    if len(attacker$) > 4 then
-        attacker$ = left$(attacker$, 4)
+    if len(attacker$) > 3 then
+        attacker$ = left$(attacker$, 3)
     end if
-    if len(target$) > 4 then
-        target$ = left$(target$, 4)
+    if len(target$) > 3 then
+        target$ = left$(target$, 3)
     end if
-    message$ = attacker$ + ">" + target$ + ": "
+    if len(attackRolls$) > 3 then
+        attackRolls$ = "..."
+    end if
+    ' Reuse the roll buffer for the complete message after damage is resolved.
+    attackRolls$ = attacker$ + ">" + target$ + " [" + attackRolls$ + "] "
     if damage% = 0 then
-        message$ = message$ + localized_noDamage$
+        attackRolls$ = attackRolls$ + localized_attackNoDamage$
     else
-        message$ = message$ + str$(damage%)
+        attackRolls$ = attackRolls$ + str$(damage%)
         if health% = 0 then
-            message$ = message$ + localized_downSuffix$
+            attackRolls$ = attackRolls$ + localized_downSuffix$
         else
-            message$ = message$ + localized_healthSuffixPrefix$ + str$(health%)
+            attackRolls$ = attackRolls$ + localized_healthSuffixPrefix$ + str$(health%)
         end if
     end if
-    ShowMessage(message$)
+    ShowMessage(attackRolls$)
 end function
 
-function InitBat(monsterIndex%, row%, column%)
+const monsterTypes = 8
+
+function InitMonster(monsterIndex%, row%, column%, monsterType%)
     if monsters(monsterIndex%).health <= 0 then
         activeMonsterCount% = activeMonsterCount% + 1
     end if
     monsters(monsterIndex%).row = row%
     monsters(monsterIndex%).column = column%
-    monsters(monsterIndex%).health = 2
-    monsters(monsterIndex%).armor = 0
-    monsters(monsterIndex%).attackDice = 1
-    monsters(monsterIndex%).speed = 2
-    monsters(monsterIndex%).symbol$ = "B"
-    monsters(monsterIndex%).name$ = localized_batName$
+    if monsterType% = 0 then
+        monsters(monsterIndex%).name$ = localized_ratName$
+        monsters(monsterIndex%).symbol$ = "R"
+        monsters(monsterIndex%).health = 2
+        monsters(monsterIndex%).armor = 0
+        monsters(monsterIndex%).attackDice = 1
+        monsters(monsterIndex%).speed = 1
+    end if
+    if monsterType% = 1 then
+        monsters(monsterIndex%).name$ = localized_batName$
+        monsters(monsterIndex%).symbol$ = "B"
+        monsters(monsterIndex%).health = 2
+        monsters(monsterIndex%).armor = 0
+        monsters(monsterIndex%).attackDice = 1
+        monsters(monsterIndex%).speed = 2
+    end if
+    if monsterType% = 2 then
+        monsters(monsterIndex%).name$ = localized_impName$
+        monsters(monsterIndex%).symbol$ = "I"
+        monsters(monsterIndex%).health = 3
+        monsters(monsterIndex%).armor = 0
+        monsters(monsterIndex%).attackDice = 1
+        monsters(monsterIndex%).speed = 1
+    end if
+    if monsterType% = 3 then
+        monsters(monsterIndex%).name$ = localized_skeletonName$
+        monsters(monsterIndex%).symbol$ = "S"
+        monsters(monsterIndex%).health = 4
+        monsters(monsterIndex%).armor = 1
+        monsters(monsterIndex%).attackDice = 1
+        monsters(monsterIndex%).speed = 1
+    end if
+    if monsterType% = 4 then
+        monsters(monsterIndex%).name$ = localized_orcName$
+        monsters(monsterIndex%).symbol$ = "O"
+        monsters(monsterIndex%).health = 5
+        monsters(monsterIndex%).armor = 1
+        monsters(monsterIndex%).attackDice = 2
+        monsters(monsterIndex%).speed = 1
+    end if
+    if monsterType% = 5 then
+        monsters(monsterIndex%).name$ = localized_wolfName$
+        monsters(monsterIndex%).symbol$ = "W"
+        monsters(monsterIndex%).health = 6
+        monsters(monsterIndex%).armor = 1
+        monsters(monsterIndex%).attackDice = 2
+        monsters(monsterIndex%).speed = 2
+    end if
+    if monsterType% = 6 then
+        monsters(monsterIndex%).name$ = localized_ogreName$
+        monsters(monsterIndex%).symbol$ = "G"
+        monsters(monsterIndex%).health = 8
+        monsters(monsterIndex%).armor = 2
+        monsters(monsterIndex%).attackDice = 2
+        monsters(monsterIndex%).speed = 1
+    end if
+    if monsterType% = 7 then
+        monsters(monsterIndex%).name$ = localized_demonName$
+        monsters(monsterIndex%).symbol$ = "D"
+        monsters(monsterIndex%).health = 10
+        monsters(monsterIndex%).armor = 2
+        monsters(monsterIndex%).attackDice = 3
+        monsters(monsterIndex%).speed = 2
+    end if
+end function
+
+function InitBat(monsterIndex%, row%, column%)
+    InitMonster(monsterIndex%, row%, column%, 1)
 end function
 
 ' Mutate the stored character: struct parameters would only change a copy.
@@ -479,11 +594,14 @@ function AttackMonster(monsterIndex%)
     local damage%
     if player.health > 0 and monsters(monsterIndex%).health > 0 then
         damage% = RollAttackDamage(player.attackDice, monsters(monsterIndex%).armor)
+        print_at playerAttackRow, 1, left$(localized_rollsPrefix$ + attackRolls$ + space$(dungeonWidth), dungeonWidth);
         if damage% >= monsters(monsterIndex%).health then
             DespawnMonster(monsterIndex%)
         else
             monsters(monsterIndex%).health = monsters(monsterIndex%).health - damage%
         end if
+        legendMonsterIndex% = monsterIndex%
+        DrawMonsterLegend()
         ReportAttack(player.name$, monsters(monsterIndex%).name$, damage%, monsters(monsterIndex%).health)
     end if
 end function
@@ -497,6 +615,8 @@ function AttackPlayer(monsterIndex%)
             player.health = 0
             gameOver% = TRUE
         end if
+        legendMonsterIndex% = monsterIndex%
+        DrawMonsterLegend()
         ReportAttack(monsters(monsterIndex%).name$, player.name$, damage%, player.health)
         DrawStatus()
     end if
@@ -509,17 +629,19 @@ function InitPlayer()
     gameMode% = modeDungeon
     dungeonNumber% = 1
     gold = 0
+    healingPrice = 10
     player.health = 10
     InitEquipment()
     player.symbol$ = "P"
     player.name$ = localized_heroName$
     ShowMessage("")
+    print_at playerAttackRow, 1, space$(dungeonWidth);
     DrawStatus()
     PlacePlayerAtEntrance()
 end function
 
-function SpawnBatInRoom(roomIndex%)
-    local rowIndex, columnIndex, tile$
+function SpawnMonsterInRoom(roomIndex%)
+    local rowIndex, columnIndex, tile$, monsterType%
     if rooms(roomIndex%).width% < 3 or rooms(roomIndex%).height% < 3 then
         return
     end if
@@ -530,7 +652,13 @@ function SpawnBatInRoom(roomIndex%)
             if tile$ = dungeonFloor$ or tile$ = dungeonDoor$ then
                 if rowIndex <> player.row or columnIndex <> player.column then
                     if MonsterAt(rowIndex, columnIndex) < 0 then
-                        InitBat(roomIndex%, rowIndex, columnIndex)
+                        monsterType% = 0
+                        if dungeonNumber% > 1 then
+                            monsterType% = int(rnd() * dungeonNumber%)
+                        end if
+                        InitMonster(roomIndex%, rowIndex, columnIndex, monsterType%)
+                        legendMonsterIndex% = roomIndex%
+                        DrawMonsterLegend()
                         return
                     end if
                 end if
@@ -543,7 +671,7 @@ function DiscoverRoomAt(row%, column%)
     local roomIndex%
     roomIndex% = RevealRoomAt(row%, column%)
     if roomIndex% >= 0 then
-        SpawnBatInRoom(roomIndex%)
+        SpawnMonsterInRoom(roomIndex%)
         if treasureRows%(roomIndex%) > 0 then
             print_at treasureRows%(roomIndex%), treasureColumns%(roomIndex%), "$";
         end if
@@ -585,13 +713,14 @@ function DrawVillage()
     print_at 14, 1, localized_gold$; gold;
     print_at 16, 1, localized_villageShop$;
     print_at 17, 1, localized_villageEnter$;
+    print_at 19, 1, localized_attackGained$;
 end function
 
 function DrawShop()
     cls
     print_at 1, 1, localized_shop$;
     print_at 3, 1, localized_gold$; gold;
-    print_at 5, 1, localized_price$; shopPrice;
+    print_at 5, 1, localized_price$; healingPrice;
     print_at 8, 1, localized_shopBuy$;
     print_at 9, 1, localized_shopLeave$;
 end function
@@ -602,11 +731,12 @@ function BuyHealing()
         print_at 18, 1, text$("alreadyHealthy");
         return
     end if
-    if gold < shopPrice then
+    if gold < healingPrice then
         print_at 18, 1, localized_notEnough$;
         return
     end if
-    gold = gold - shopPrice
+    gold = gold - healingPrice
+    healingPrice = healingPrice + 10
     player.health = 10
     DrawShop()
     print_at 18, 1, text$("healed");
@@ -619,6 +749,7 @@ function EnterNextDungeon()
     InitTreasures()
     DrawDungeon()
     ShowMessage("")
+    print_at playerAttackRow, 1, space$(dungeonWidth);
     PlacePlayerAtEntrance()
     DrawLegend()
     DrawControlHints()
@@ -628,7 +759,12 @@ function EnterNextDungeon()
 end function
 
 function LeaveDungeon()
+    if gameMode% = modeVictory then
+        return
+    end if
     ClearMonsters()
+    baseAttackDice = baseAttackDice + 1
+    RecalculateEquipment()
     if dungeonNumber% = dungeonCount then
         gameMode% = modeVictory
         cls
@@ -815,7 +951,7 @@ function MoveMonsters()
                 if action% = turnMoved then
                     stepsLeft% = stepsLeft% - 1
                 else
-                    ' An attack or two blocked directions end this bat's turn.
+                    ' An attack or two blocked directions end this monster's turn.
                     stepsLeft% = 0
                 end if
             wend

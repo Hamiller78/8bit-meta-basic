@@ -1,0 +1,73 @@
+uses "../source/characters.mbas"
+uses "../source/dungeon.mbas"
+
+test MonsterTypesHaveDistinctProgression()
+    ClearMonsters()
+    InitMonster(0, 3, 4, 0)
+    assert_eq "Rat", monsters(0).name$
+    assert_eq "R", monsters(0).symbol$
+    assert_eq 2, monsters(0).health
+    assert_eq 1, monsters(0).speed
+    InitMonster(0, 3, 4, 1)
+    assert_eq "Bat", monsters(0).name$
+    assert_eq 2, monsters(0).speed
+    InitMonster(0, 3, 4, 2)
+    assert_eq "I", monsters(0).symbol$
+    assert_eq 3, monsters(0).health
+    InitMonster(0, 3, 4, 3)
+    assert_eq "S", monsters(0).symbol$
+    assert_eq 1, monsters(0).armor
+    InitMonster(0, 3, 4, 4)
+    assert_eq "O", monsters(0).symbol$
+    assert_eq 2, monsters(0).attackDice
+    InitMonster(0, 3, 4, 5)
+    assert_eq "W", monsters(0).symbol$
+    assert_eq 2, monsters(0).speed
+    InitMonster(0, 3, 4, 6)
+    assert_eq "G", monsters(0).symbol$
+    assert_eq 8, monsters(0).health
+    InitMonster(0, 3, 4, 7)
+    assert_eq "D", monsters(0).symbol$
+    assert_eq 10, monsters(0).health
+    assert_eq 3, monsters(0).attackDice
+    assert_eq 1, activeMonsterCount%
+end test
+
+test SpawnSelectsOnlyUnlockedTypes()
+    local rowIndex, stage
+    ClearMonsters()
+    player.row = 1
+    player.column = 1
+    for rowIndex = 0 to dungeonHeight - 1
+        dungeonRows$(rowIndex) = string$(dungeonFloor$, dungeonWidth)
+    next rowIndex
+    rooms(0).x% = 1
+    rooms(0).y% = 1
+    rooms(0).width% = 5
+    rooms(0).height% = 5
+    dungeonNumber% = 1
+    set_rnd(0.99)
+    SpawnMonsterInRoom(0)
+    assert_eq "R", monsters(0).symbol$
+    assert_eq 0.99, rnd()
+    DespawnMonster(0)
+    dungeonNumber% = 2
+    set_rnd(0, 0.99)
+    SpawnMonsterInRoom(0)
+    assert_eq "R", monsters(0).symbol$
+    DespawnMonster(0)
+    SpawnMonsterInRoom(0)
+    assert_eq "B", monsters(0).symbol$
+    DespawnMonster(0)
+    dungeonNumber% = 8
+    set_rnd(0.99)
+    SpawnMonsterInRoom(0)
+    assert_eq "D", monsters(0).symbol$
+    for stage = 1 to 8
+        DespawnMonster(0)
+        dungeonNumber% = stage
+        set_rnd(0.99)
+        SpawnMonsterInRoom(0)
+        assert_eq mid$("RBISOWGD", stage, 1), monsters(0).symbol$
+    next stage
+end test

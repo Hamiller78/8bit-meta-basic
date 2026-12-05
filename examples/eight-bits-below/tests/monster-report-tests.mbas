@@ -1,0 +1,35 @@
+uses "../source/combat.mbas"
+uses "../source/characters.mbas"
+uses "../source/dungeon.mbas"
+
+function PrepareMonsterReportTest()
+    local rowIndex
+    ClearMonsters()
+    gameOver% = FALSE
+    for rowIndex = 0 to dungeonHeight - 1
+        dungeonRows$(rowIndex) = string$(dungeonFloor$, dungeonWidth)
+    next rowIndex
+    player.row = 4
+    player.column = 5
+    player.name$ = "Hero"
+    player.symbol$ = "P"
+    player.health = 10
+    player.armor = 0
+    player.attackDice = 1
+    InitBat(0, 4, 6)
+end function
+
+test BatAttackSubtractsDamageFromThePlayer()
+    PrepareMonsterReportTest()
+    player.armor = 2
+    set_rnd(0.5)
+    AttackPlayer(0)
+    assert_eq 10, player.health
+    assert_eq "Bat>Her [4] " + localized_attackNoDamage$, attackRolls$
+    set_rnd(0.99)
+    AttackPlayer(0)
+    assert_eq 9, player.health
+    assert_eq "Bat>Her [6] " + str$(1) + localized_healthSuffixPrefix$ + str$(9), attackRolls$
+    assert_eq 2, monsters(0).health
+    assert_eq 2, player.armor
+end test
