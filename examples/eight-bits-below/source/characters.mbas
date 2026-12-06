@@ -723,6 +723,7 @@ function DrawShop()
     print_at 5, 1, localized_price$; healingPrice;
     print_at 8, 1, localized_shopBuy$;
     print_at 9, 1, localized_shopLeave$;
+    print_at 4, 1, localized_healthPrefix$ + str$(player.health) + "/10";
 end function
 
 function BuyHealing()
