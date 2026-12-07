@@ -14,7 +14,7 @@ export async function launchCpc(options) {
   const emulator = target.emulator;
   if (!emulator.path) throw new Error(`No Caprice32 path configured for "${options.targetConfiguration}".`);
   const emulatorPath = resolve(cwd, emulator.path);
-  const staging = resolve(cwd, options.outDir, ".caprice32", options.targetConfiguration);
+  const staging = resolve(cwd, options.outDir, "temporary", "caprice32", options.targetConfiguration);
   await mkdir(staging, { recursive: true });
   if (options.restart && process.platform === "win32") {
     await new Promise((resolveStop) => {
@@ -27,7 +27,7 @@ export async function launchCpc(options) {
   const program = programIdentity(cwd, options.source, options.buildConfigPath, options.projectPath);
   const basicPath = outputPathFor(cwd, options.outDir, options.profile, "cpc", program.name, ".bas");
   let diskPath = outputPathFor(cwd, options.outDir, options.profile, "cpc", program.name, ".dsk");
-  const capture = resolve(cwd, options.outDir, "printer", options.profile, options.targetConfiguration, `${program.name}.txt`);
+  const capture = resolve(cwd, options.outDir, "transfer", "printer", options.profile, options.targetConfiguration, `${program.name}.txt`);
   await mkdir(dirname(capture), { recursive: true });
   const sourceConfig = emulator.configPath ? resolve(cwd, emulator.configPath) : resolve(dirname(emulatorPath), "cap32.cfg");
   const isolatedConfig = resolve(staging, "cap32.cfg");

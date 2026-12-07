@@ -36,7 +36,7 @@ const acceptedVersion = /^Version=([^\r\n]+)$/mu.exec(await readFile(resolve(acc
 if (!acceptedVersion) throw new Error("The AppleWin configuration does not record acceptance of a version's license.");
 if (absentFiles.some((name) => !/^[A-Z][A-Z0-9]{0,7}$/iu.test(name))) throw new Error("--absent-file requires a portable file name.");
 if (emptyFile && !/^[A-Z][A-Z0-9]{0,7}$/iu.test(emptyFile)) throw new Error("--empty-file requires a portable file name.");
-const root = resolve("build/applewin-suite", ...(model === "apple2p" ? ["apple2-plus"] : []), basename(resolve(project)) === "instruction-suite" ? "." : basename(resolve(project)));
+const root = resolve("build/test-runs/applewin-suite", ...(model === "apple2p" ? ["apple2-plus"] : []), basename(resolve(project)) === "instruction-suite" ? "." : basename(resolve(project)));
 const modules = (await readdir(join(project, "tests"))).filter((file) => file.endsWith("-tests.mbas") && (!selected || file === `${selected}-tests.mbas` || file === `${selected}.mbas`)).sort();
 if (!modules.length) throw new Error("No matching instruction modules.");
 const failures = [];

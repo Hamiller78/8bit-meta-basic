@@ -252,8 +252,8 @@ function replacePlaceholders(value, replacements) {
 
 function deviceOutputPath(cwd, emulator, options, sourceName, target, device) {
   const template = device === "rs232"
-    ? emulator.rs232OutputPath ?? "build/rs232/{profile}/{target}/{sourceName}.txt"
-    : emulator.printerOutputPath ?? "build/printer/{profile}/{target}/{sourceName}.txt";
+    ? emulator.rs232OutputPath ?? "build/transfer/rs232/{profile}/{target}/{sourceName}.txt"
+    : emulator.printerOutputPath ?? "build/transfer/printer/{profile}/{target}/{sourceName}.txt";
   return resolve(cwd, replacePlaceholders(template, { profile: options.profile, target, targetConfiguration: options.targetConfiguration, sourceName }));
 }
 
@@ -267,7 +267,7 @@ async function startRs232Capture(cwd, outputPath, options, emulator, sourceName)
   const readyPath = resolve(
     cwd,
     options.outDir,
-    ".rs232-capture",
+    "temporary", "rs232-capture",
     `${options.profile}-c64-${safeName(sourceName)}-${Date.now()}.json`
   );
   await mkdir(dirname(readyPath), { recursive: true });

@@ -99,9 +99,9 @@
         "testOutputDevice": "text-printer",
         "args": ["--machine", "48", "-tape", "{artifact}", "-auto-play"],
         "testArgs": ["--speed", "1000"],
-        "printerOutputPath": "build/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "printerOutputPath": "build/transfer/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
         "printerArgs": ["--printer", "--zxprinter", "--textfile", "{printerOutput}", "--graphicsfile", "{nullDevice}"],
-        "rs232OutputPath": "build/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "rs232OutputPath": "build/transfer/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
         "rs232Args": []
       }
     },
@@ -120,9 +120,9 @@
         "testOutputDevice": "text-printer",
         "args": ["--machine", "128", "-tape", "{artifact}", "-auto-play"],
         "testArgs": ["--speed", "1000"],
-        "printerOutputPath": "build/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "printerOutputPath": "build/transfer/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
         "printerArgs": ["--printer", "--zxprinter", "--textfile", "{printerOutput}", "--graphicsfile", "{nullDevice}"],
-        "rs232OutputPath": "build/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "rs232OutputPath": "build/transfer/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
         "rs232Args": []
       }
     },
@@ -140,12 +140,12 @@
         "name": "Altirra",
         "path": "",
         "testOutputDevice": "shared-drive",
-        "printerOutputPath": "build/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "printerOutputPath": "build/transfer/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
         "printerArgs": [],
-        "rs232OutputPath": "build/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "rs232OutputPath": "build/transfer/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
         "rs232Args": [],
-        "sharedDrivePath": "build/altirra_drive",
-        "sharedDriveOutputPath": "build/altirra_drive/MCP.TXT",
+        "sharedDrivePath": "build/transfer/altirra_drive",
+        "sharedDriveOutputPath": "build/transfer/altirra_drive/MCP.TXT",
         "sharedDriveArgs": [],
         "args": ["{artifact}"],
         "artifactArgs": {
@@ -171,12 +171,12 @@
         "path": "",
         "testOutputDevice": "shared-drive",
         "sharedDriveSpec": "H1:MCP.TXT",
-        "sharedDrivePath": "build/atari800_drive",
-        "sharedDriveOutputPath": "build/atari800_drive/MCP.TXT",
+        "sharedDrivePath": "build/transfer/atari800_drive",
+        "sharedDriveOutputPath": "build/transfer/atari800_drive/MCP.TXT",
         "sharedDriveArgs": [],
-        "printerOutputPath": "build/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "printerOutputPath": "build/transfer/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
         "printerArgs": [],
-        "rs232OutputPath": "build/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "rs232OutputPath": "build/transfer/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
         "rs232Args": [],
         "args": ["-xl", "-pal", "-basic", "-H1", "{sharedDrive}", "-hreadwrite", "-run", "{artifact}"],
         "artifactArgs": {
@@ -224,9 +224,9 @@
         "testOutputDevice": "rs232",
         "args": ["-autostart", "{artifact}", "-autostart-warp"],
         "testArgs": ["-warp"],
-        "printerOutputPath": "build/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "printerOutputPath": "build/transfer/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
         "printerArgs": ["-iecdevice4", "-prtxtdev1", "{printerOutput}", "-pr4txtdev", "0", "-pr4output", "text", "-pr4drv", "ascii"],
-        "rs232OutputPath": "build/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "rs232OutputPath": "build/transfer/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
         "rs232Args": ["-userportdevice", "2", "-rsuserdev", "0", "-rsuserbaud", "2400", "-rsdev1", "{rs232Endpoint}", "-rsdev1baud", "2400"]
       }
     },
@@ -246,9 +246,9 @@
         "testOutputDevice": "rs232",
         "args": ["-memory", "all", "-autostart", "{artifact}", "-autostart-warp"],
         "testArgs": ["-warp"],
-        "printerOutputPath": "build/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "printerOutputPath": "build/transfer/printer/{profile}/{targetConfiguration}/{sourceName}.txt",
         "printerArgs": ["-iecdevice4", "-prtxtdev1", "{printerOutput}", "-pr4txtdev", "0", "-pr4output", "text", "-pr4drv", "ascii"],
-        "rs232OutputPath": "build/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
+        "rs232OutputPath": "build/transfer/rs232/{profile}/{targetConfiguration}/{sourceName}.txt",
         "rs232Args": ["-userportdevice", "2", "-rsuserdev", "0", "-rsuserbaud", "2400", "-rsdev1", "{rs232Endpoint}", "-rsdev1baud", "2400"]
       }
     }

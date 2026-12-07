@@ -25,7 +25,7 @@ export async function launchKc85(options) {
   const program = programIdentity(cwd, options.source, options.buildConfigPath, options.projectPath);
   const basicPath = outputPathFor(cwd, options.outDir, options.profile, "kc85", program.name, ".bas");
   const tokenizedPath = outputPathFor(cwd, options.outDir, options.profile, "kc85", program.name, ".sss");
-  const stagingRoot = resolve(cwd, options.outDir, ".jkcemu");
+  const stagingRoot = resolve(cwd, options.outDir, "temporary", "jkcemu");
   await mkdir(stagingRoot, { recursive: true });
   const appData = await mkdtemp(join(stagingRoot, "launch-"));
   const profileDir = join(appData, "jkcemu");

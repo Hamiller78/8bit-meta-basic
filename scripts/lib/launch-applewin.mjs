@@ -61,7 +61,7 @@ export async function launchAppleWin(options) {
     expected = sources.reduce((total, source) => total + [...source.matchAll(/^\s*test\s+[A-Za-z_][A-Za-z0-9_]*\s*\(/gimu)].length, 0);
     if (!expected) throw new Error("AppleWin capture requires at least one selected test.");
   }
-  const stagingRoot = resolve(cwd, options.outDir, ".applewin");
+  const stagingRoot = resolve(cwd, options.outDir, "temporary", "applewin");
   await mkdir(stagingRoot, { recursive: true });
   const staging = await mkdtemp(join(stagingRoot, "launch-"));
   const disk = join(staging, "program.dsk"), ini = join(staging, "applewin.ini"), printer = join(staging, "printer.txt");

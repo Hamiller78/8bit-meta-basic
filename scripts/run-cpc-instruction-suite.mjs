@@ -18,7 +18,7 @@ capriceSpawnOptions(hidden);
 if (runBuild) await buildProject();
 const projectPath = "language-tests/instruction-suite";
 const modules = (await readdir(resolve(projectPath, "tests"))).filter((name) => name.endsWith("-tests.mbas")).sort();
-const output = resolve("build/printer/release/cpc/instruction-suite.txt");
+const output = resolve("build/transfer/printer/release/cpc/instruction-suite.txt");
 const totals = { TESTS: 0, PASSED: 0, FAILED: 0, ASSERTIONS: 0, FAILURES: 0 };
 const failed = [];
 for (const file of modules) {
@@ -34,7 +34,7 @@ for (const file of modules) {
     failed.push(moduleName);
     console.error(error instanceof Error ? error.message : String(error));
   }
-  try { await copyFile(output, resolve(`build/printer/release/cpc/${moduleName}.txt`)); } catch (error) { if (error.code !== "ENOENT") throw error; }
+  try { await copyFile(output, resolve(`build/transfer/printer/release/cpc/${moduleName}.txt`)); } catch (error) { if (error.code !== "ENOENT") throw error; }
 }
 console.log("\nCPC INSTRUCTION SUITE RESULTS");
 for (const [key, value] of Object.entries(totals)) console.log(`${key}: ${value}`);

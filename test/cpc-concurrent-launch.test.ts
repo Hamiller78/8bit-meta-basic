@@ -23,7 +23,7 @@ import { launchCpc } from "../scripts/lib/launch-cpc.mjs";
 it("allows another interactive launch when an earlier session is running", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "metabasic-cpc-launch-"));
   try {
-    const staging = join(cwd, "build", ".caprice32", "cpc");
+    const staging = join(cwd, "build", "temporary", "caprice32", "cpc");
     await mkdir(staging, { recursive: true });
     await writeFile(join(staging, "active.pid"), `${process.pid}\n`);
     await writeFile(join(cwd, "cap32.cfg"), "[system]\nauto_pause=1\nprinter=0\nresources_path=\n[file]\nprinter_file=\n[rom]\nrom_path=\n");

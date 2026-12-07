@@ -78,8 +78,8 @@ describe("build scripts", () => {
       type: "altirra",
       name: "Altirra",
       testOutputDevice: "shared-drive",
-      sharedDrivePath: "build/altirra_drive",
-      sharedDriveOutputPath: "build/altirra_drive/MCP.TXT",
+      sharedDrivePath: "build/transfer/altirra_drive",
+      sharedDriveOutputPath: "build/transfer/altirra_drive/MCP.TXT",
       args: ["{artifact}"],
       artifactArgs: {
         atr: ["/disk", "{artifact}"],
@@ -99,8 +99,8 @@ describe("build scripts", () => {
       name: "Atari800",
       testOutputDevice: "shared-drive",
       sharedDriveSpec: "H1:MCP.TXT",
-      sharedDrivePath: "build/atari800_drive",
-      sharedDriveOutputPath: "build/atari800_drive/MCP.TXT",
+      sharedDrivePath: "build/transfer/atari800_drive",
+      sharedDriveOutputPath: "build/transfer/atari800_drive/MCP.TXT",
       args: ["-xl", "-pal", "-basic", "-H1", "{sharedDrive}", "-hreadwrite", "-run", "{artifact}"]
       }
     });
@@ -189,7 +189,7 @@ describe("build scripts", () => {
     const emulator = config.targetConfigurations.c64.emulator;
     expect(emulator.printerArgs).toContain("-iecdevice4");
     expect(emulator.printerArgs).not.toContain("-busdevice4");
-    expect(emulator.rs232OutputPath).toBe("build/rs232/{profile}/{targetConfiguration}/{sourceName}.txt");
+    expect(emulator.rs232OutputPath).toBe("build/transfer/rs232/{profile}/{targetConfiguration}/{sourceName}.txt");
     expect(emulator.rs232Args).toContain("-userportdevice");
     expect(emulator.rs232Args).not.toContain("-rsuser");
     expect(emulator.rs232Args).toContain("{rs232Endpoint}");

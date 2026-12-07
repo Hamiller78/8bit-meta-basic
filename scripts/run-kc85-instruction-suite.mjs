@@ -23,7 +23,7 @@ for (const file of modules) {
   const moduleName = file.replace(/\.mbas$/u, "");
   console.log(`\nKC 85 instruction module: ${moduleName}`);
   try {
-    const result = await launchKc85({ source: "examples/colors.mbas", profile: "release", outDir: `build/kc85-suite/${moduleName}`,
+    const result = await launchKc85({ source: "examples/colors.mbas", profile: "release", outDir: `build/test-runs/kc85-suite/${moduleName}`,
       configPath, targetConfiguration: "kc85", runBuild: false, testMode: true, capture: true, hidden, projectPath, moduleName });
     for (const key of Object.keys(totals)) totals[key] += Number(new RegExp(`^${key}:\\s*(\\d+)`, "mu").exec(result.captured)?.[1] ?? 0);
   } catch (error) {

@@ -73,7 +73,7 @@ An explicit program configuration supports:
 | `testMode`, `testScreenOutput` | Runner generation and optional execution of tested screen operations. |
 | `testPrinterOutput`, `testOutputDevice` | Runner mirroring and selected device. |
 
-Conventional project helpers write an effective configuration under `build/.projects/`.
+Conventional project helpers write an effective configuration under `build/temporary/projects/`.
 They preserve resource, language/font, minimum-screen settings, and test-mode
 `testScreenOutput`; they set source/test selection and mirroring from helper options.
 Other explicit-configuration fields are not automatically copied by this adapter.
@@ -134,6 +134,15 @@ can become:
 The direct compiler flag for this behavior is `--source-comments`; the profile scripts add it automatically for `debug`. Long source comments may be split into multiple `REM` lines to stay within target line-length limits. In multi-file programs, readable profiles also insert prominent module separators such as `REM -------- MODULE MAIN.MBAS --------` when the generated output crosses from one source file to another.
 
 ## Generated artifacts
+
+The default `build/` root separates output by purpose:
+
+- `debug/`, `balanced/`, and `release/` contain normal build products, organized by target.
+- `temporary/` contains generated project configurations and emulator staging files.
+- `transfer/` contains printer and serial captures and Atari shared-drive files. These can be useful test evidence.
+- `test-runs/` contains per-module artifacts and captures from dedicated emulator suite runners.
+
+Existing files are not moved or deleted. Ad hoc diagnostics can be kept in a dedicated subdirectory under `build/`. For Spectrum, VICE, and Atari, configured capture and shared-drive paths still take precedence over defaults; update `scripts/tools.local.json` and emulator mappings to adopt the new transfer paths. CPC capture follows its selected output root. `--out-dir` changes the root for build artifacts and staging, while configured capture paths remain independent.
 
 Paths normally use `build/<profile>/<compiler-target>/<name>`, with the root
 controlled by `--out-dir`. `<name>` is the source stem or project-folder name.

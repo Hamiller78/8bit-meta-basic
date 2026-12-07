@@ -240,8 +240,8 @@ function replacePlaceholders(value, replacements) {
 
 function deviceOutputPath(cwd, emulator, options, sourceName, target, device) {
   const template = device === "rs232"
-    ? emulator.rs232OutputPath ?? "build/rs232/{profile}/{target}/{sourceName}.txt"
-    : emulator.printerOutputPath ?? "build/printer/{profile}/{target}/{sourceName}.txt";
+    ? emulator.rs232OutputPath ?? "build/transfer/rs232/{profile}/{target}/{sourceName}.txt"
+    : emulator.printerOutputPath ?? "build/transfer/printer/{profile}/{target}/{sourceName}.txt";
   return resolve(cwd, replacePlaceholders(template, { profile: options.profile, target, targetConfiguration: options.targetConfiguration, sourceName }));
 }
 

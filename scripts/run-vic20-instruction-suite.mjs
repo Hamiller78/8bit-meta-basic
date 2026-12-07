@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { loadToolConfiguration, resolveTargetConfiguration } from "./target-configurations.mjs";
 
 const modules = [
   "colors-tests",
@@ -20,7 +21,11 @@ const modules = [
 
 const cwd = process.cwd();
 const visible = process.argv.slice(2).includes("--visible");
-const outputPath = resolve(cwd, "build/rs232/release/vic20/instruction-suite.txt");
+const config = await loadToolConfiguration(cwd, "scripts/tools.local.json");
+const emulator = resolveTargetConfiguration(config, "vic20").emulator;
+const template = emulator.rs232OutputPath ?? "build/transfer/rs232/{profile}/{target}/{sourceName}.txt";
+const values = { profile: "release", target: "vic20", targetConfiguration: "vic20", sourceName: "instruction-suite" };
+const outputPath = resolve(cwd, template.replaceAll(/\{([A-Za-z][A-Za-z0-9-]*)\}/g, (match, key) => values[key] ?? match));
 
 await run(process.execPath, [resolve(cwd, "node_modules/typescript/bin/tsc")]);
 

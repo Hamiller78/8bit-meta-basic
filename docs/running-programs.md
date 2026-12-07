@@ -44,7 +44,7 @@ npm run launch:apple2 -- --source examples/array-demo.mbas
 
 `--project` and `--build-config` select other inputs, including paths outside the
 compiler checkout. Each launch creates its own boot disk and INI under
-`build/.applewin/`, leaving the configured disk and INI unchanged. Printer output
+`build/temporary/applewin/`, leaving the configured disk and INI unchanged. Printer output
 is written to that launch's `printer.txt`. The launch enables AppleWin's
 No-Slot Clock, which the Apple II `JIFFIES()` implementation requires. A successful ordinary process launch
 does not establish that the BASIC program completed. For a captured test module:
@@ -78,7 +78,7 @@ enhanced IIe, `--test-screen-output` to execute screen output during tests, and
 for tests that inspect screen memory, such as the Eight Bits Below discovery and
 turn tests. Debug and release
 captures are kept separately. The runner writes independent disk copies, INI files, BASIC
-listings and captures under `build/applewin-suite/`. It does not modify the source
+listings and captures under `build/test-runs/applewin-suite/`. It does not modify the source
 disk or the supplied configuration. AppleWin's About/license dialog appears for a
 configuration without an accepted version; accept it interactively before supplying
 that INI to the runner. The runner checks the completed summary against the number
@@ -94,7 +94,7 @@ run on 2026-11-24 passed 98 tests and 293 assertions in the same configuration.
 A later run after adding screen-coordinate and unseeded-randomization tests passed
 100 tests and 297 assertions in that configuration.
 The same 11 modules passed on the Apple II Plus configuration, with 100 tests
-and 297 assertions; its captures are under `build/applewin-suite/apple2-plus/`.
+and 297 assertions; its captures are under `build/test-runs/applewin-suite/apple2-plus/`.
 After adding a string-preservation screen test, all 11 modules passed again on
 both models: 101 tests and 298 assertions per configuration.
 The suite uses keyboard and clock substitutes and cannot verify real key input,
@@ -133,7 +133,7 @@ entry as shown in `scripts/tools.example.json`, with `emulator.path` pointing to
 the installed JAR and, if needed, `emulator.javaPath` pointing to `javaw.exe`.
 For example, `npm run launch:kc85 -- --source examples/struct-demo.mbas --profile release`
 builds the listing and starts JKCEMU with an isolated profile under
-`build/.jkcemu/`. The struct demo is also the default source when none is given.
+`build/temporary/jkcemu/`. The struct demo is also the default source when none is given.
 By default the profile selects KC 85/3, starts BASIC, loads a
 tokenized `.sss` file with JKCEMU AutoLoad, and enters `RUN`. Use `--type-in`
 to enter the listing through AutoInput instead; this can take several minutes.
@@ -193,7 +193,7 @@ compiles can be run interactively with
 inspect the on-screen result. Add `--printer-output --hidden` to use the fast
 loader and capture the final screen instead. Despite the historical option name,
 this uses JKCEMU's screen-text API, not a printer. It needs a JDK with Java source
-file execution and saves each fresh capture in its isolated `build/.jkcemu/`
+file execution and saves each fresh capture in its isolated `build/temporary/jkcemu/`
 run directory. `npm run test:language:kc85 -- --hidden` runs all instruction
 modules sequentially; failures and unverified modules are reported separately.
 On Windows with JKCEMU 0.9.9.1 and an M011 in slot 08, all eleven modules passed
@@ -209,7 +209,7 @@ Configure a `cpc` target configuration using `scripts/tools.example.json` and se
 `emulator.path` to Caprice32's executable. The installation needs its `cap32.cfg`,
 ROMs, and resources beside the executable. `npm run launch:cpc -- --project <path>`
 builds a CPC DATA disk and starts `MAIN.BAS`; the configuration file used for a run
-is staged under `build/.caprice32/` and does not modify the installed configuration.
+is staged under `build/temporary/caprice32/` and does not modify the installed configuration.
 The emulator's selected model must be a CPC 6128 with BASIC 1.1.
 Interactive launches detach the emulator so it can continue after the launcher
 exits. The launching environment must provide access to the interactive desktop
@@ -228,7 +228,7 @@ and emulator settings. Use `-- --config <path>` for a nondefault tool configurat
 `-- --hidden` sets Node's `windowsHide` option, which suppresses a subprocess
 console window but does not guarantee that the emulator's graphical window is
 hidden. Other platforms currently reject the option.
-Captures are saved under `build/printer/release/cpc/` per module.
+Captures are saved under `build/transfer/printer/release/cpc/` per module.
 The launcher adds a test-only error report and printer padding to flush Caprice32's
 buffer; ordinary program disks are not instrumented. Caprice32 on Windows has been
 used to run the instruction modules; verify the current captures for current results.
@@ -249,15 +249,15 @@ Configured path overrides take precedence; resolve the actual path before a run.
 
 | Configuration | Transport | Capture |
 | --- | --- | --- |
-| `spectrum48` | Fuse ZX Printer text | `build/printer/release/spectrum48/<name>.txt` |
-| `spectrum128` | Fuse ZX Printer text | `build/printer/release/spectrum128/<name>.txt` |
-| `c64` | VICE user-port RS-232 | `build/rs232/release/c64/<name>.txt` |
-| `vic20` | VICE user-port RS-232 | `build/rs232/release/vic20/<name>.txt` |
-| `atari1` | Altirra H: shared directory, `H6:MCP.TXT` | `build/altirra_drive/MCP.TXT` |
-| `atari2` | Atari800 H: shared directory, `H1:MCP.TXT` | `build/atari800_drive/MCP.TXT` |
+| `spectrum48` | Fuse ZX Printer text | `build/transfer/printer/release/spectrum48/<name>.txt` |
+| `spectrum128` | Fuse ZX Printer text | `build/transfer/printer/release/spectrum128/<name>.txt` |
+| `c64` | VICE user-port RS-232 | `build/transfer/rs232/release/c64/<name>.txt` |
+| `vic20` | VICE user-port RS-232 | `build/transfer/rs232/release/vic20/<name>.txt` |
+| `atari1` | Altirra H: shared directory, `H6:MCP.TXT` | `build/transfer/altirra_drive/MCP.TXT` |
+| `atari2` | Atari800 H: shared directory, `H1:MCP.TXT` | `build/transfer/atari800_drive/MCP.TXT` |
 | `agon` | File on the virtual SD card | `<sdcardPath>/MCP.DAT`; runtime errors in `<sdcardPath>/MCP.ERR` |
-| `cpc` | Caprice32 printer | `build/printer/release/cpc/<name>.txt`; the instruction orchestrator saves each module separately. |
-| `kc85` | JKCEMU screen-text API | `build/.jkcemu/launch-<unique>/screen.txt`; the instruction orchestrator uses separate module output directories. |
+| `cpc` | Caprice32 printer | `build/transfer/printer/release/cpc/<name>.txt`; the instruction orchestrator saves each module separately. |
+| `kc85` | JKCEMU screen-text API | `build/temporary/jkcemu/launch-<unique>/screen.txt`; the instruction orchestrator uses separate module output directories. |
 
 The historical `--printer-output` launch flag enables the selected transport.
 Capture fields and placeholders are defined in the
@@ -375,7 +375,7 @@ the logical text area can exceed the TV-safe visible area.
 ### Shared-directory capture setup
 
 Configure Altirra's test profile with a writable Host device (H:) whose H1/H6 path
-maps to the repository's `build/altirra_drive/`, or the selected configuration's
+maps to the repository's `build/transfer/altirra_drive/`, or the selected configuration's
 host directory. The runner uses `H6:MCP.TXT`; H6 translates Atari line endings into
 host CR/LF. The launcher clears its configured host output before starting.
 
@@ -407,7 +407,7 @@ npm run launch:atari800 -- --source examples/narf.mbas --restart
 `-hreadwrite` enables writes. Unlike Altirra's manual profile mapping, this adapter
 passes the host-directory setup on the command line. For capture, retain the
 supplied `shared-drive` selection and `H1:MCP.TXT` device specification; the
-launcher clears `build/atari800_drive/MCP.TXT` before starting.
+launcher clears `build/transfer/atari800_drive/MCP.TXT` before starting.
 
 For empty capture, check that the active H1 directory matches the configured host
 capture directory and is writable. Programs launched under these Atari profiles

@@ -273,13 +273,13 @@ function replacePlaceholders(value, replacements) {
 
 function deviceOutputPath(cwd, emulator, options, sourceName, target, device) {
   const template = device === "rs232"
-    ? emulator.rs232OutputPath ?? "build/rs232/{profile}/{target}/{sourceName}.txt"
-    : emulator.printerOutputPath ?? "build/printer/{profile}/{target}/{sourceName}.txt";
+    ? emulator.rs232OutputPath ?? "build/transfer/rs232/{profile}/{target}/{sourceName}.txt"
+    : emulator.printerOutputPath ?? "build/transfer/printer/{profile}/{target}/{sourceName}.txt";
   return resolve(cwd, replacePlaceholders(template, { profile: options.profile, target, targetConfiguration: options.targetConfiguration, sourceName }));
 }
 
 function sharedDrivePath(cwd, emulator, options, sourceName, target) {
-  const template = emulator.sharedDrivePath ?? "build/altirra_drive";
+  const template = emulator.sharedDrivePath ?? "build/transfer/altirra_drive";
   return resolve(cwd, replacePlaceholders(template, { profile: options.profile, target, targetConfiguration: options.targetConfiguration, sourceName }));
 }
 

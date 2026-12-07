@@ -423,7 +423,7 @@ export async function writeProjectBuildConfig({ cwd = process.cwd(), projectPath
     throw new Error(moduleName ? `Project ${projectPath} has no test file for module "${moduleName}".` : `Project ${projectPath} has no .mbas files in its tests folder.`);
   }
 
-  const configDir = resolve(cwd, outDir, ".projects");
+  const configDir = resolve(cwd, outDir, "temporary", "projects");
   await mkdir(configDir, { recursive: true });
   const mode = testMode ? `${moduleName ? `${safeProjectPart(moduleName)}.` : ""}tests` : "source";
   const configPath = resolve(configDir, `${basename(projectRoot)}.${mode}.metabasic.json`);
