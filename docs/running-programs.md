@@ -36,7 +36,11 @@ For an ordinary application, configure the `apple2` target in the tool
 configuration with the AppleWin executable (`path`), a DOS 3.3 system disk with
 an existing `HELLO` program (`dosDisk`), AppleCommander JAR (`appleCommander`),
 and the accepted AppleWin INI (`acceptedConfig`). Optionally set `javaPath` to a
-Java executable; otherwise `java` on PATH is used. Then launch, for example:
+Java executable; otherwise `java` on PATH is used.
+
+Keep the configured JAR, accepted INI, and source disk outside `build/` so that
+clearing generated output does not remove them. The ignored `local-tools/`
+directory is available for machine-local tools and configuration. Then launch, for example:
 
 ```text
 npm run launch:apple2 -- --source examples/array-demo.mbas
