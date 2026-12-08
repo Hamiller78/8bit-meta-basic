@@ -145,11 +145,7 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
   args.push("--project", projectPath, "--profile", profile, "--out-dir", path.join(projectPath, "build"));
   args.push("--skip-build");
   const toolConfig = resolveToolConfig(projectPath, config);
-  if (toolConfig) {
-    args.push("--config", toolConfig);
-  } else if (options.launch || options.forceExternalTools) {
-    args.push("--config", path.join(projectPath, "metabasic-tools.json"));
-  }
+  args.push("--config", toolConfig ?? path.join(projectPath, "metabasic-tools.json"));
 
   if (options.testMode) {
     args.push("--run-tests");
@@ -182,7 +178,7 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
     args.push("--no-tools");
   }
 
-  return { command: process.execPath, args, env: { ELECTRON_RUN_AS_NODE: "1" }, toolConfig: toolConfig ?? (options.launch || options.forceExternalTools ? path.join(projectPath, "metabasic-tools.json") : undefined) };
+  return { command: process.execPath, args, env: { ELECTRON_RUN_AS_NODE: "1", METABASIC_CONFIG_ROOT: projectPath }, toolConfig: toolConfig ?? (options.launch || options.forceExternalTools ? path.join(projectPath, "metabasic-tools.json") : undefined) };
 }
 
 function resolveToolConfig(projectPath, config) {

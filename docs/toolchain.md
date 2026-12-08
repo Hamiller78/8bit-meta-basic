@@ -320,7 +320,12 @@ Tools under `targets.<target>.tools` run in array order:
 | `javaPath` | Optional Java executable for JKCEMU; defaults to `javaw` on PATH. Its `path` field specifies the JKCEMU JAR. |
 | `dosDisk`, `appleCommander`, `acceptedConfig`, `javaPath` | AppleWin: DOS 3.3 boot disk containing `HELLO`, AppleCommander JAR, accepted AppleWin INI, and optional Java executable (default `java`). The launcher copies the disk and INI state into a per-launch build directory. |
 
-Configured relative host paths resolve against the repository working directory.
+For standalone scripts, configured relative host paths resolve against the working
+directory. VS Code extension commands resolve configured host path fields against
+the selected project folder instead; the scripts themselves still run from the
+tool installation. Literal paths embedded in tool or emulator argument arrays
+are passed through unchanged. Agon's `basicBinary` and `cardProgramName` are
+relative to its SD card.
 Manual setup such as Altirra's host-device mapping is described in the running
 guide; defining a JSON field does not create that emulator profile.
 

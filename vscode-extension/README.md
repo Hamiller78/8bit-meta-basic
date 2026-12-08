@@ -86,9 +86,11 @@ Packaged `.vsix` builds use the bundled compiler tools by default. If you want t
 
 Converter and emulator paths are still local machine configuration. Put them in `metabasic-tools.json` in the open project folder, or point `metabasic.toolConfig` at another JSON file using the same shape as `scripts/tools.example.json`. A project-local `tools.local.json` is also accepted as a compatibility fallback. Launch and deploy commands need this configuration because the extension cannot know where Fuse, Altirra, VICE, `bas2tap`, `petcat`, or the Atari tokenizer live on your machine.
 
-Paths inside that tool configuration are resolved by the scripts against the
-tool root, not the project folder. Use absolute paths for machine-local tools and
-capture directories when the project is outside the tool checkout.
+Within the extension, relative host paths in the tool configuration resolve
+against the selected project folder. Absolute paths remain unchanged. The Agon
+`basicBinary` and `cardProgramName` fields remain relative to its SD card. The
+standalone CLI continues to resolve relative paths against its working directory.
+Literal paths in tool or emulator argument arrays are passed through unchanged.
 
 When no tool configuration is found, launch commands report the project-local path they expected, for example `<workspace-folder>/metabasic-tools.json`.
 

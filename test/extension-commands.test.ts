@@ -23,6 +23,7 @@ function harness(settings: Record<string, unknown> = {}) {
   } }));
   const root = resolve(".");
   const calls: string[][] = [];
+  const environments: Array<Record<string, string>> = [];
   const messages: string[] = [];
   const handlers: Record<string, () => Promise<void>> = {};
   const output = { append() {}, appendLine() {}, clear() {}, show() {}, dispose() {} };
@@ -43,8 +44,9 @@ function harness(settings: Record<string, unknown> = {}) {
     },
     commands: { registerCommand: (id: string, handler: () => Promise<void>) => { handlers[id] = handler; return { dispose() {} }; } }
   };
-  const cp = { spawn: (_command: string, args: string[]) => {
+  const cp = { spawn: (_command: string, args: string[], options: { env: Record<string, string> }) => {
     calls.push(args);
+    environments.push(options.env);
     const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter };
     child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
     queueMicrotask(() => child.emit("exit", 0, null));
@@ -58,7 +60,7 @@ function harness(settings: Record<string, unknown> = {}) {
     module: extension, exports: extension.exports, process, console, __dirname: extensionPath
   }, { filename: join(extensionPath, "extension.js") });
   extension.exports.activate({ extensionPath, subscriptions: [] });
-  return { project, calls, handlers, messages, select: (value: string) => { selected = value; } };
+  return { project, calls, environments, handlers, messages, select: (value: string) => { selected = value; } };
 }
 
 describe("VS Code command integration", () => {
@@ -71,6 +73,7 @@ describe("VS Code command integration", () => {
     await h.handlers["metabasic.buildTests"]();
     expect(h.calls.map((args) => basename(args[0]))).toEqual(["build-all.mjs", "build-target.mjs", "build-all.mjs", "build-target.mjs", "build-all.mjs"]);
     for (const args of h.calls) expect(args).toContain(h.project);
+    for (const env of h.environments) expect(env.METABASIC_CONFIG_ROOT).toBe(h.project);
     expect(h.calls[0]).toContain("--no-tools"); expect(h.calls[1]).toContain("agon");
     expect(h.calls[2]).not.toContain("--no-tools"); expect(h.calls[3]).toContain("kc85");
     expect(h.calls[4]).toContain("--run-tests"); expect(h.calls[4]).toContain("--no-tools");
@@ -111,5 +114,12 @@ describe("VS Code command integration", () => {
     await h.handlers["metabasic.launchTarget"]();
     expect(h.calls).toHaveLength(0);
     expect(h.messages[0]).toContain("metabasic-tools.json");
+  });
+
+  it("does not fall back to the tool installation's local configuration for a project build", async () => {
+    const h = harness(); rmSync(join(h.project, "metabasic-tools.json"));
+    await h.handlers["metabasic.buildProject"]();
+    const args = h.calls[0];
+    expect(args[args.indexOf("--config") + 1]).toBe(join(h.project, "metabasic-tools.json"));
   });
 });

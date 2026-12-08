@@ -4,7 +4,7 @@ import { basename, dirname, extname, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { deviceKindUsage, parseDeviceKind } from "../device-options.mjs";
 import { toolOutputReportsFailure } from "../tool-output.mjs";
-import { compilerTargetConfiguration } from "../target-configurations.mjs";
+import { compilerTargetConfiguration, loadToolConfiguration } from "../target-configurations.mjs";
 import { tokenizeAgonBasic } from "./agon-basic-tokenizer.mjs";
 import { createCpcDataDisk, writeCpcDiskImage } from "./cpc-disk.mjs";
 import { tokenizeKc85Basic } from "./kc85-basic-tokenizer.mjs";
@@ -361,12 +361,7 @@ function normalizeFontGroups(font) {
 }
 
 async function loadToolConfig(configPath) {
-  if (!(await exists(configPath))) {
-    return undefined;
-  }
-
-  const text = await readFile(configPath, "utf8");
-  return JSON.parse(text);
+  return loadToolConfiguration(process.cwd(), configPath);
 }
 
 function normalizeTools(targetConfig) {

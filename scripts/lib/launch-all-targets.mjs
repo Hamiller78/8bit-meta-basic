@@ -1,9 +1,6 @@
-import { access, readFile } from "node:fs/promises";
-import { constants } from "node:fs";
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
 import { parseDeviceKind } from "../device-options.mjs";
-import { launcherScriptFor, namedTargetConfigurations } from "../target-configurations.mjs";
+import { launcherScriptFor, loadToolConfiguration, namedTargetConfigurations } from "../target-configurations.mjs";
 
 const defaultSource = "examples/colors.mbas";
 const defaultOutDir = "build";
@@ -26,7 +23,7 @@ export function configuredLaunchTargets(config, options = {}) {
 
 async function launchAll(options) {
   const cwd = options.cwd ?? process.cwd();
-  const config = await loadConfig(resolve(cwd, options.configPath));
+  const config = await loadToolConfiguration(cwd, options.configPath);
   const configured = configuredLaunchTargets(config, { targetConfigurations: options.targetConfigurations });
 
   if (configured.length === 0) {
@@ -214,22 +211,6 @@ function readValue(argv, index, option) {
     throw new Error(`Missing value for ${option}.`);
   }
   return value;
-}
-
-async function loadConfig(configPath) {
-  if (!(await exists(configPath))) {
-    return undefined;
-  }
-  return JSON.parse(await readFile(configPath, "utf8"));
-}
-
-async function exists(path) {
-  try {
-    await access(path, constants.F_OK);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export async function runLaunchAllTargetsCli() {
