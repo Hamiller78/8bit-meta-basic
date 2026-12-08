@@ -4,7 +4,7 @@ import { builtinFunctions } from "../src/functions.js";
 import { keywords } from "../src/lexer.js";
 import { targetEnvironments } from "../src/targets/environment.js";
 
-interface Pattern { readonly match?: string; readonly patterns?: readonly Pattern[] }
+interface Pattern { readonly match?: string; readonly begin?: string; readonly end?: string; readonly patterns?: readonly Pattern[] }
 interface Grammar { readonly repository: Readonly<Record<string, Pattern>> }
 const grammar = JSON.parse(readFileSync("vscode-extension/syntaxes/metabasic.tmLanguage.json", "utf8")) as Grammar;
 const configuration = JSON.parse(readFileSync("vscode-extension/language-configuration.json", "utf8")) as { readonly wordPattern: string };
@@ -38,6 +38,29 @@ describe("VS Code syntax highlighting", () => {
       }
     }
     for (const name of ["FILE_STORAGE_TAPE", "FILE_STORAGE_DISK"]) expect(matches("constants", name)).toContain(name);
+  });
+
+  it("highlights recent instructions, test helpers, and type names without consuming identifiers", () => {
+    for (const name of ["PEN_COLORS", "HOT_MODULE", "USES", "INSERT_ELEMENT", "REMOVE_ELEMENT", "SAVE_FILE", "LOAD_FILE", "DELETE_FILE", "BYTE"]) {
+      expect(matches("keywords", `${name.toLowerCase()} `), name).toEqual([name.toLowerCase()]);
+      expect(matches("keywords", `${name}_value`), name).toEqual([]);
+    }
+    for (const name of ["ASSERT_BEEP", "ASSERT_SCREEN_BACKGROUND_COLOR", "ASSERT_CELL_TEXT_COLOR"]) {
+      expect(matches("assertions", `${name.toLowerCase()} `), name).toEqual([name.toLowerCase()]);
+      expect(matches("assertions", `${name}_value`), name).toEqual([]);
+    }
+    for (const name of ["TEXT$", "FILE_EXISTS", "DEVICE_AVAILABLE", "SET_RND"]) {
+      expect(matches("builtins", `${name.toLowerCase()}(`), name).toEqual([name.toLowerCase()]);
+      expect(matches("builtins", `${name}extra`), name).toEqual([]);
+    }
+  });
+
+  it("ends an unfinished string at the end of its source line", () => {
+    const string = grammar.repository.strings.patterns?.[0];
+    expect(string?.begin).toBe('"');
+    const end = new RegExp(string?.end ?? "(?!)");
+    expect(end.exec('hello"')?.index).toBe(5);
+    expect(end.exec("unfinished")?.index).toBe(10);
   });
 
   it("does not colour a keyword, function or constant prefix inside another identifier", () => {
