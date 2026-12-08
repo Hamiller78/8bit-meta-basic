@@ -8,12 +8,14 @@ const output = vscode.window.createOutputChannel("MetaBASIC");
 const diagnostics = createMetaBasicDiagnostics(output);
 
 const targetChoices = [
-  { label: "ZX Spectrum", value: "spectrum", launchScript: "scripts/launch-spectrum.mjs" },
-  { label: "Atari 800XL", value: "atari800xl", launchScript: "scripts/launch-atari.mjs" },
-  { label: "Commodore 64", value: "c64", launchScript: "scripts/launch-c64.mjs" },
-  { label: "VIC-20", value: "vic20", launchScript: "scripts/launch-target.mjs", launchTarget: "vic20" },
-  { label: "Amstrad CPC", value: "cpc", launchScript: "scripts/launch-target.mjs", launchTarget: "cpc" },
-  { label: "Apple II (experimental)", value: "apple2", launchScript: "scripts/launch-target.mjs", launchTarget: "apple2" }
+  { label: "ZX Spectrum", value: "spectrum" },
+  { label: "Atari 800XL", value: "atari800xl" },
+  { label: "Commodore 64", value: "c64" },
+  { label: "VIC-20", value: "vic20" },
+  { label: "Agon Light", value: "agon" },
+  { label: "Amstrad CPC", value: "cpc" },
+  { label: "KC 85/3 (experimental)", value: "kc85" },
+  { label: "Apple II (experimental)", value: "apple2" }
 ];
 
 function activate(context) {
@@ -46,11 +48,37 @@ async function buildTarget(context, options = {}) {
 }
 
 async function launchTarget(context) {
-  const target = await pickTarget();
-  if (!target) {
+  const workspaceFolder = pickWorkspaceFolder();
+  if (!workspaceFolder) {
+    vscode.window.showErrorMessage("Open a MetaBASIC project folder before running MetaBASIC commands.");
     return;
   }
-  await runProjectCommand(context, { action: `Launch ${target.label}`, script: target.launchScript, launch: true, target: target.launchTarget });
+  const config = vscode.workspace.getConfiguration("metabasic", workspaceFolder.uri);
+  let choices;
+  try {
+    choices = configuredComputers(workspaceFolder.uri.fsPath, config);
+  } catch (error) {
+    vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    return;
+  }
+  const target = await vscode.window.showQuickPick(choices, { placeHolder: "Select a configured computer" });
+  if (!target) return;
+  await runProjectCommand(context, { action: `Launch ${target.label}`, script: "scripts/launch-target.mjs", launch: true, target: target.value, emulatorType: target.emulatorType, workspaceFolder });
+}
+
+function configuredComputers(projectPath, config) {
+  const configPath = resolveToolConfig(projectPath, config) ?? path.join(projectPath, "metabasic-tools.json");
+  let tools;
+  try {
+    tools = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  } catch (error) {
+    throw new Error(`Cannot read MetaBASIC tool configuration ${configPath}: ${error.message}`);
+  }
+  const choices = Object.entries(tools.targetConfigurations ?? {})
+    .filter(([, target]) => target?.emulator?.path && target?.emulator?.type && target?.compilerTarget)
+    .map(([name, target]) => ({ label: name, description: `${target.computer?.model ?? target.compilerTarget} — ${target.emulator.name ?? target.emulator.type}`, value: name, emulatorType: target.emulator.type }));
+  if (choices.length === 0) throw new Error(`No configured computers with emulator paths in ${configPath}.`);
+  return choices;
 }
 
 async function pickTarget() {
@@ -60,7 +88,7 @@ async function pickTarget() {
 }
 
 async function runProjectCommand(context, options) {
-  const workspaceFolder = pickWorkspaceFolder();
+  const workspaceFolder = options.workspaceFolder ?? pickWorkspaceFolder();
   if (!workspaceFolder) {
     vscode.window.showErrorMessage("Open a MetaBASIC project folder before running MetaBASIC commands.");
     return;
@@ -74,7 +102,13 @@ async function runProjectCommand(context, options) {
 
   const config = vscode.workspace.getConfiguration("metabasic", workspaceFolder.uri);
   const profile = config.get("profile", "debug");
-  const invocation = toolInvocation(options, workspaceFolder.uri.fsPath, config, profile, toolRoot);
+  let invocation;
+  try {
+    invocation = toolInvocation(options, workspaceFolder.uri.fsPath, config, profile, toolRoot);
+  } catch (error) {
+    vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    return;
+  }
 
   output.clear();
   output.show(true);
@@ -89,7 +123,8 @@ async function runProjectCommand(context, options) {
 
   try {
     await run(invocation.command, invocation.args, toolRoot, invocation.env);
-    vscode.window.showInformationMessage(`MetaBASIC ${options.action.toLowerCase()} finished for ${workspaceFolder.name}.`);
+    const result = options.launch ? "launched; check the emulator and any test capture for results" : "finished";
+    vscode.window.showInformationMessage(`MetaBASIC ${options.action.toLowerCase()} ${result} for ${workspaceFolder.name}.`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const foundDiagnostics = diagnostics.updateFromTranscript(workspaceFolder, getTranscript(error));
@@ -102,7 +137,7 @@ async function runProjectCommand(context, options) {
 }
 
 function toolInvocation(options, projectPath, config, profile, toolRoot) {
-  const script = launchScriptForOptions(options, config);
+  const script = options.script;
   const args = [path.join(toolRoot, script)];
   if (options.target) {
     args.push(options.target);
@@ -128,10 +163,18 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
   }
 
   if (options.launch && script === "scripts/launch-all-targets.mjs") {
-    args.push("--atari-emulator", config.get("atariEmulator", "auto"));
+    const selection = config.get("atariEmulator", "all");
+    if (selection !== "all") {
+      const computers = configuredComputers(projectPath, config);
+      const atari = computers.filter((computer) => computer.emulatorType === "altirra" || computer.emulatorType === "atari800");
+      const selectedAtari = selection === "auto" ? (atari.find((computer) => computer.emulatorType === "altirra") ?? atari.find((computer) => computer.emulatorType === "atari800")) : undefined;
+      const selected = computers.filter((computer) => !atari.includes(computer) || (selection === "auto" ? computer === selectedAtari : computer.emulatorType === selection));
+      if (selected.length === 0) throw new Error("No configured computers match the selected Atari emulator setting.");
+      for (const computer of selected) args.push("--target-configuration", computer.value);
+    }
   }
 
-  if (options.launch && config.get("restartEmulators", true)) {
+  if (options.launch && options.emulatorType !== "jkcemu" && config.get("restartEmulators", true)) {
     args.push("--restart");
   }
 
@@ -140,13 +183,6 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
   }
 
   return { command: process.execPath, args, env: { ELECTRON_RUN_AS_NODE: "1" }, toolConfig: toolConfig ?? (options.launch || options.forceExternalTools ? path.join(projectPath, "metabasic-tools.json") : undefined) };
-}
-
-function launchScriptForOptions(options, config) {
-  if (options.launch && options.target === "atari800xl" && config.get("atariEmulator", "auto") === "atari800") {
-    return "scripts/launch-atari800.mjs";
-  }
-  return options.script;
 }
 
 function resolveToolConfig(projectPath, config) {

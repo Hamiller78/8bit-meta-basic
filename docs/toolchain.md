@@ -396,6 +396,8 @@ This launches named entries with nonempty emulator paths. Repeat
 `--target-configuration name` to restrict the selection. Common input/test/profile,
 language/font, configuration, output-directory, and `--skip-build` options apply.
 Use `--atari-artifact` rather than an individual Atari launcher's `--artifact`. `--hidden` is forwarded to each emulator.
+`--restart` is not forwarded to JKCEMU, whose launcher uses isolated sessions
+and does not accept that option.
 The command skips unconfigured emulators and stops launching further configurations
 on a launcher error. `launch:all-targets` and `launch:all-configurations` are aliases.
 It does not aggregate native test results; use the

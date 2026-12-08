@@ -34,6 +34,16 @@ npm run build:all-targets -- --project <workspace-folder> --profile <profile> --
 
 `MetaBASIC: Deploy Project` runs the same build without `--no-tools`, so configured tools such as `bas2tap`, `petcat`, or the Atari tokenizer can create emulator/device artifacts. VIC-20 deployment produces both the tokenized `.prg` and its same-named THEVIC20 `.cjm` memory/joystick configuration.
 
+Build and deploy target commands select a compiler target, including Agon Light
+and the experimental KC 85/3 and Apple II targets. Project-wide builds use the
+standard target list; select an experimental target explicitly to build it.
+Deploy prepares artifacts; it does not copy them to physical hardware.
+
+`MetaBASIC: Launch Target...` selects a named computer with a configured emulator
+path from the project's tool configuration. `Launch Project` launches configured
+computers, subject to the Atari selection setting. A launcher completing means it
+started the emulator; inspect the emulator or its capture to verify execution.
+
 The Amstrad CPC target builds a `.dsk` image and can launch a configured Caprice32
 installation. CPC device and language limitations are described in [targets](../docs/targets.md#amstrad-cpc).
 
@@ -49,7 +59,7 @@ Build artifacts are written below the open project folder, for example:
 <workspace-folder>/build/debug/spectrum/<project-name>.bas
 ```
 
-`MetaBASIC: Launch Tests` runs the equivalent launch script with `--run-tests`, and can optionally mirror test output to the configured printer or RS-232 device.
+`MetaBASIC: Launch Tests` runs the equivalent launch script with `--run-tests`, and can optionally mirror test output to the configured target device. A completed command does not by itself establish that all native tests passed; check the fresh captures and their summaries.
 
 When a build command fails because of a MetaBASIC source error, the extension parses compiler output and adds entries to VS Code's Problems panel. Selecting a problem jumps to the reported `.mbas` source location.
 
@@ -76,6 +86,10 @@ Packaged `.vsix` builds use the bundled compiler tools by default. If you want t
 
 Converter and emulator paths are still local machine configuration. Put them in `metabasic-tools.json` in the open project folder, or point `metabasic.toolConfig` at another JSON file using the same shape as `scripts/tools.example.json`. A project-local `tools.local.json` is also accepted as a compatibility fallback. Launch and deploy commands need this configuration because the extension cannot know where Fuse, Altirra, VICE, `bas2tap`, `petcat`, or the Atari tokenizer live on your machine.
 
+Paths inside that tool configuration are resolved by the scripts against the
+tool root, not the project folder. Use absolute paths for machine-local tools and
+capture directories when the project is outside the tool checkout.
+
 When no tool configuration is found, launch commands report the project-local path they expected, for example `<workspace-folder>/metabasic-tools.json`.
 
 ## Settings
@@ -83,10 +97,11 @@ When no tool configuration is found, launch commands report the project-local pa
 - `metabasic.toolRoot`: optional path to a MetaBASIC tool checkout for extension development. Leave empty to use bundled tools.
 - `metabasic.toolConfig`: optional converter/emulator configuration JSON path. Relative paths are resolved from the open project folder. If empty, `metabasic-tools.json` in the project folder is used when present.
 - `metabasic.profile`: `debug`, `balanced`, or `release`.
-- `metabasic.runExternalTools`: whether configured converter tools should run during builds.
-- `metabasic.restartEmulators`: whether launch commands pass `--restart`.
+- `metabasic.runExternalTools`: compatibility setting; use the explicit Deploy commands to run external packaging tools.
+- `metabasic.restartEmulators`: whether launch commands request an emulator restart. KC 85 uses isolated JKCEMU sessions and does not support this option.
 - `metabasic.mirrorTestOutput`: whether launch test commands pass `--printer-output`.
 - `metabasic.testOutputDevice`: `target-default`, `printer`, `text-printer`, `shared-drive`, or `rs232` when mirrored test output is enabled.
+- `metabasic.atariEmulator`: restrict all-computer launches to `altirra`, `atari800`, or `auto` (prefer Altirra); `all` includes both when configured. The named-computer picker is independent of this setting.
 
 ## Next Milestones
 

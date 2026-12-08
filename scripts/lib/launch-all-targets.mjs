@@ -55,7 +55,7 @@ async function launchAll(options) {
   const restartedEmulators = new Set();
   for (const { name, target, emulatorPath, script } of configured) {
     const args = ["--target-configuration", name, ...commonArgs];
-    if (options.restart && !restartedEmulators.has(emulatorPath)) {
+    if (options.restart && script !== "scripts/launch-kc85.mjs" && !restartedEmulators.has(emulatorPath)) {
       args.push("--restart");
       restartedEmulators.add(emulatorPath);
     }
