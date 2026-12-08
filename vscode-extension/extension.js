@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vscode = require("vscode");
 const { createMetaBasicDiagnostics } = require("./diagnostics");
+const { listExamples, copyExample, projectNameError } = require("./examples");
 
 const output = vscode.window.createOutputChannel("MetaBASIC");
 const diagnostics = createMetaBasicDiagnostics(output);
@@ -21,6 +22,9 @@ const targetChoices = [
 function activate(context) {
   context.subscriptions.push(output);
   context.subscriptions.push(diagnostics);
+  context.subscriptions.push(vscode.commands.registerCommand("metabasic.newProject", () => newProject(context)));
+  context.subscriptions.push(vscode.commands.registerCommand("metabasic.newModule", () => newModule(context)));
+  context.subscriptions.push(vscode.commands.registerCommand("metabasic.copyExample", () => createFromExample(context)));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.buildProject", () => runProjectCommand(context, { action: "Build Project", script: "scripts/build-all.mjs", skipExternalTools: true })));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.buildTarget", () => buildTarget(context, { skipExternalTools: true })));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.deployProject", () => runProjectCommand(context, { action: "Deploy Project", script: "scripts/build-all.mjs", forceExternalTools: true })));
@@ -32,6 +36,72 @@ function activate(context) {
 }
 
 function deactivate() {}
+
+async function selectProjectDestination(defaultName) {
+  const parents = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: "Select parent folder" });
+  if (!parents?.length) return undefined;
+  const name = await vscode.window.showInputBox({ prompt: "Name for the new project folder", value: defaultName, validateInput: projectNameError });
+  if (name === undefined) return undefined;
+  const error = projectNameError(name);
+  if (error) throw new Error(error);
+  return path.join(parents[0].fsPath, name);
+}
+
+async function offerOpenProject(projectPath, message) {
+  const action = await vscode.window.showInformationMessage(message, "Open Project");
+  if (action === "Open Project") await vscode.commands.executeCommand("vscode.openFolder", vscode.Uri.file(projectPath));
+}
+
+async function newProject(context) {
+  let destination;
+  try {
+    destination = await selectProjectDestination("my-project");
+    if (!destination) return;
+    const toolRoot = resolveToolRoot(context);
+    const scaffold = path.join(toolRoot, "scripts", "scaffold-project.mjs");
+    if (!fs.existsSync(scaffold)) throw new Error(`MetaBASIC scaffolding tools were not found at ${toolRoot}.`);
+    await fs.promises.mkdir(destination);
+    output.clear(); output.show(true);
+    await run(process.execPath, [scaffold, "new-project", destination], toolRoot, { ELECTRON_RUN_AS_NODE: "1" });
+    await offerOpenProject(destination, `Created MetaBASIC project at ${destination}.`);
+  } catch (error) {
+    vscode.window.showErrorMessage(`Could not create MetaBASIC project${destination ? ` at ${destination}` : ""}: ${error.message}`);
+  }
+}
+
+async function newModule(context) {
+  const folder = pickWorkspaceFolder();
+  if (!folder) { vscode.window.showErrorMessage("Open a MetaBASIC project folder before adding a module."); return; }
+  const name = await vscode.window.showInputBox({ prompt: "Name for the new module", validateInput: (value) => value.trim() ? undefined : "Enter a module name." });
+  if (name === undefined) return;
+  try {
+    const toolRoot = resolveToolRoot(context);
+    const scaffold = path.join(toolRoot, "scripts", "scaffold-project.mjs");
+    if (!fs.existsSync(scaffold)) throw new Error(`MetaBASIC scaffolding tools were not found at ${toolRoot}.`);
+    output.clear(); output.show(true);
+    await run(process.execPath, [scaffold, "new-module", "--project", folder.uri.fsPath, "--module", name], toolRoot, { ELECTRON_RUN_AS_NODE: "1" });
+    vscode.window.showInformationMessage(`Added module ${name}. Add USES declarations where needed.`);
+  } catch (error) {
+    vscode.window.showErrorMessage(`Could not add module: ${error.message}`);
+  }
+}
+
+async function createFromExample(context) {
+  let destination;
+  try {
+    const examplesRoot = path.join(resolveToolRoot(context), "examples");
+    const examples = await listExamples(examplesRoot);
+    if (!examples.length) throw new Error(`No bundled examples were found at ${examplesRoot}.`);
+    const example = await vscode.window.showQuickPick(examples, { placeHolder: "Select an example to copy into a new project" });
+    if (!example) return;
+    destination = await selectProjectDestination(example.label);
+    if (!destination) return;
+    await copyExample(example, destination);
+    await offerOpenProject(destination, `Created project from ${example.label} at ${destination}.`);
+  } catch (error) {
+    vscode.window.showErrorMessage(`Could not copy MetaBASIC example${destination ? ` to ${destination}` : ""}: ${error.message}`);
+  }
+}
 
 async function buildTarget(context, options = {}) {
   const target = await pickTarget();

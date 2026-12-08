@@ -29,11 +29,14 @@ function harness(settings: Record<string, unknown> = {}) {
   const output = { append() {}, appendLine() {}, clear() {}, show() {}, dispose() {} };
   const uri = { fsPath: project };
   let selected = "";
+  let input = "";
   const vscode = {
     window: {
       activeTextEditor: undefined,
       createOutputChannel: () => output,
-      showQuickPick: async (choices: Array<{ value: string }>) => choices.find((item) => item.value === selected),
+      showQuickPick: async (choices: Array<{ value?: string; label?: string }>) => choices.find((item) => item.value === selected || item.label === selected),
+      showOpenDialog: async () => [{ fsPath: project }],
+      showInputBox: async () => input,
       showErrorMessage: (value: string) => messages.push(value),
       showInformationMessage: (value: string) => messages.push(value)
     },
@@ -56,14 +59,44 @@ function harness(settings: Record<string, unknown> = {}) {
   const extensionPath = resolve("vscode-extension");
   const source = readFileSync(join(extensionPath, "extension.js"), "utf8");
   runInNewContext(source, {
-    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : realRequire(id),
+    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : realRequire(id),
     module: extension, exports: extension.exports, process, console, __dirname: extensionPath
   }, { filename: join(extensionPath, "extension.js") });
   extension.exports.activate({ extensionPath, subscriptions: [] });
-  return { project, calls, environments, handlers, messages, select: (value: string) => { selected = value; } };
+  return { project, calls, environments, handlers, messages, select: (value: string) => { selected = value; }, enter: (value: string) => { input = value; } };
 }
 
 describe("VS Code command integration", () => {
+  it("creates projects and adds modules using the existing scaffolder", async () => {
+    const h = harness();
+    h.enter("new-game"); await h.handlers["metabasic.newProject"]();
+    expect(h.calls[0]).toContain("new-project");
+    expect(h.calls[0]).toContain(join(h.project, "new-game"));
+    h.enter("combat"); await h.handlers["metabasic.newModule"]();
+    expect(h.calls[1]).toContain("new-module");
+    expect(h.calls[1]).toContain(h.project);
+    expect(h.calls[1]).toContain("combat");
+  });
+
+  it("copies a bundled single-file example into a conventional project", async () => {
+    const h = harness();
+    h.select("colors"); h.enter("colors-copy");
+    await h.handlers["metabasic.copyExample"]();
+    expect(readFileSync(join(h.project, "colors-copy", "source", "colors.mbas"), "utf8")).toBe(readFileSync(resolve("examples/colors.mbas"), "utf8"));
+    expect(JSON.parse(readFileSync(join(h.project, "colors-copy", "metabasic.json"), "utf8")).files).toEqual(["source/colors.mbas"]);
+  });
+
+  it("refuses an existing project folder and rejects path traversal", async () => {
+    const h = harness();
+    mkdirSync(join(h.project, "existing"));
+    writeFileSync(join(h.project, "existing", "keep.txt"), "keep");
+    h.enter("existing"); await h.handlers["metabasic.newProject"]();
+    expect(h.calls).toHaveLength(0);
+    expect(readFileSync(join(h.project, "existing", "keep.txt"), "utf8")).toBe("keep");
+    h.select("colors"); h.enter("../escape"); await h.handlers["metabasic.copyExample"]();
+    expect(h.messages.at(-1)).toContain("valid folder name");
+  });
+
   it("builds and deploys an external project using the expected tool modes", async () => {
     const h = harness();
     await h.handlers["metabasic.buildProject"]();

@@ -430,6 +430,7 @@ describe("build scripts", () => {
     await addModule({ cwd: dir, projectPath: "demo", moduleName: "math" });
 
     expect(await readFile(join(dir, "demo", "source", "main.mbas"), "utf8")).toContain('print "DEMO"');
+    expect(JSON.parse(await readFile(join(dir, "demo", "metabasic.json"), "utf8"))).toMatchObject({ minimumScreenColumns: 22 });
     expect(await readFile(join(dir, "demo", "tests", "main-tests.mbas"), "utf8")).toContain("test ProjectStarts()");
     expect(await readFile(join(dir, "demo", "source", "math.mbas"), "utf8")).toContain("function MathDouble(Value)");
     expect(await readFile(join(dir, "demo", "tests", "math-tests.mbas"), "utf8")).toContain("test MathDoubleWorks()");

@@ -9,6 +9,7 @@ Implemented so far:
 - Adds commands that call the existing build and launch scripts through a dedicated `MetaBASIC` output channel.
 - Turns compiler errors in `file:line:column: message` format into VS Code Problems diagnostics.
 - Includes the compiled MetaBASIC compiler and helper scripts when packaged as a `.vsix`.
+- Creates projects and modules, and copies bundled examples into new project folders.
 
 After installing or updating a VSIX, run **Developer: Reload Window** in VS Code
 to activate its language grammar and bundled tools. Highlighting covers the
@@ -17,6 +18,9 @@ literals. Completion suggestions and hover documentation are not implemented yet
 
 Current commands:
 
+- `MetaBASIC: New Project...`
+- `MetaBASIC: New Module...`
+- `MetaBASIC: Create Project from Example...`
 - `MetaBASIC: Build Project`
 - `MetaBASIC: Build Target...`
 - `MetaBASIC: Deploy Project`
@@ -25,6 +29,18 @@ Current commands:
 - `MetaBASIC: Launch Project`
 - `MetaBASIC: Launch Target...`
 - `MetaBASIC: Launch Tests`
+
+New Project asks for a parent folder and a new project name, then creates the
+standard source, test, and configuration files. New Module adds source and test
+files to the active project; add `USES` declarations where required. Create Project
+from Example lists bundled single-file examples and projects and copies the
+selection to a new folder. Flat multi-file examples are adapted to the conventional
+`source/` layout. Existing destination folders are not overwritten. If a copy or
+scaffold fails partway through, the new folder may contain partial output.
+
+Examples retain their own screen and target requirements; use Build Target when
+an example does not fit every standard target. Bundled examples omit generated
+build files and machine-local tool configuration.
 
 For example, `MetaBASIC: Build Project` runs a compiler-only build:
 
@@ -108,4 +124,4 @@ When no tool configuration is found, launch commands report the project-local pa
 ## Next Milestones
 
 - Add snippets for common MetaBASIC structures.
-- Add project/tool configuration creation commands.
+- Add tool configuration creation and setup guidance.

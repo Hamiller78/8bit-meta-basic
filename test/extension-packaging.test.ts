@@ -11,6 +11,12 @@ describe("VS Code extension packaging", () => {
       await mkdir(join(root, "scripts", "lib"), { recursive: true });
       await mkdir(join(root, "dist"), { recursive: true });
       await mkdir(join(root, "vscode-extension"), { recursive: true });
+      await mkdir(join(root, "examples", "demo", "source"), { recursive: true });
+      await mkdir(join(root, "examples", "demo", "build"), { recursive: true });
+      await writeFile(join(root, "examples", "demo", "source", "main.mbas"), 'print "READY"\n');
+      await writeFile(join(root, "examples", "demo", "build", "old.bas"), "generated");
+      await writeFile(join(root, "examples", "demo", "tools.local.json"), '{"private":true}');
+      await writeFile(join(root, "examples", "colors.mbas"), 'print "COLORS"\n');
       await copyFile(resolve("scripts/package-vscode-extension.mjs"), join(root, "scripts", "package-vscode-extension.mjs"));
       await writeFile(join(root, "scripts", "build-all.mjs"), 'import "./lib/build-target.mjs";\n');
       await writeFile(join(root, "scripts", "lib", "build-target.mjs"), 'export const ready = true;\n');
@@ -19,6 +25,10 @@ describe("VS Code extension packaging", () => {
       execFileSync(process.execPath, [join(root, "scripts", "package-vscode-extension.mjs")]);
       expect(await readFile(join(root, "vscode-extension", "tools", "scripts", "lib", "build-target.mjs"), "utf8")).toContain("ready");
       await expect(readFile(join(root, "vscode-extension", "tools", "scripts", "tools.local.json"), "utf8")).rejects.toThrow();
+      expect(await readFile(join(root, "vscode-extension", "tools", "examples", "demo", "source", "main.mbas"), "utf8")).toContain("READY");
+      expect(await readFile(join(root, "vscode-extension", "tools", "examples", "colors.mbas"), "utf8")).toContain("COLORS");
+      await expect(readFile(join(root, "vscode-extension", "tools", "examples", "demo", "build", "old.bas"), "utf8")).rejects.toThrow();
+      await expect(readFile(join(root, "vscode-extension", "tools", "examples", "demo", "tools.local.json"), "utf8")).rejects.toThrow();
       execFileSync(process.execPath, [join(root, "vscode-extension", "tools", "scripts", "build-all.mjs")]);
     } finally {
       await rm(root, { recursive: true, force: true });

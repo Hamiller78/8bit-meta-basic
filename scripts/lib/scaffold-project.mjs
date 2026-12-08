@@ -12,7 +12,7 @@ export async function createProject({ cwd = process.cwd(), projectPath }) {
   await mkdir(resolve(root, "tests"), { recursive: true });
   await writeNewFile(resolve(root, "source", "main.mbas"), mainSource(projectName));
   await writeNewFile(resolve(root, "tests", "main-tests.mbas"), mainTestSource());
-  await writeNewFile(resolve(root, "metabasic.json"), `${JSON.stringify({ files: ["source/main.mbas"] }, null, 2)}\n`);
+  await writeNewFile(resolve(root, "metabasic.json"), `${JSON.stringify({ files: ["source/main.mbas"], minimumScreenColumns: 22 }, null, 2)}\n`);
 
   console.log(`created project ${projectPath}`);
 }

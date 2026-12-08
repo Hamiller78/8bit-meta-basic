@@ -198,7 +198,7 @@ npm run new:project -- examples/my-game
 npm run new:module -- --project examples/my-game --module scoring
 ```
 
-The project command creates `source/main.mbas`, `tests/main-tests.mbas`, and a simple `metabasic.json`. The module command creates `source/scoring.mbas` and `tests/scoring-tests.mbas`; its generated test declares `uses "../source/scoring.mbas"`. Add `USES` declarations to other files that access the new module. When building from an explicit configuration, add the new source to its `files` list as well. Existing files are never overwritten.
+The project command creates `source/main.mbas`, `tests/main-tests.mbas`, and a simple `metabasic.json` with a 22-column minimum, suitable for the generated starter program on all standard targets. Raise the minimum if the program later needs a wider screen. The module command creates `source/scoring.mbas` and `tests/scoring-tests.mbas`; its generated test declares `uses "../source/scoring.mbas"`. Add `USES` declarations to other files that access the new module. When building from an explicit configuration, add the new source to its `files` list as well. Existing files are never overwritten.
 
 ## Test build and capture options
 
