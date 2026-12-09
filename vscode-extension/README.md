@@ -68,8 +68,7 @@ installation. CPC device and language limitations are described in [targets](../
 The experimental Apple II target can build and launch ordinary programs in
 AppleWin when its DOS disk, AppleCommander, emulator and accepted configuration
 are supplied as described in the [running guide](../docs/running-programs.md#apple-ii--applewin).
-The extension can launch AppleWin tests; enable `metabasic.mirrorTestOutput` to
-capture and verify their results through the emulated printer.
+`MetaBASIC: Launch Tests` captures AppleWin test results through the emulated printer.
 
 Build artifacts are written below the open project folder, for example:
 
@@ -77,7 +76,7 @@ Build artifacts are written below the open project folder, for example:
 <workspace-folder>/build/debug/spectrum/<project-name>.bas
 ```
 
-`MetaBASIC: Launch Tests` runs the equivalent launch script with `--run-tests`, and can optionally mirror test output to the configured target device. A completed command does not by itself establish that all native tests passed; check the fresh captures and their summaries.
+`MetaBASIC: Launch Tests` builds and runs the tests on each selected configured computer, one at a time. The MetaBASIC output channel reports PASS, FAIL, or UNVERIFIED for each computer, with test and assertion counts and the location of the saved capture. A run is verified only when its fresh capture has a completion banner and a complete summary matching the generated test count. A missing capture, incomplete summary, launch error, or timeout is reported as unverified. Captures and build products are kept in the project's `build/test-runs/` directory. The command stops the emulator processes it starts; it does not restart existing emulators. Configured transfer paths are used for capturing and can be shared with other runs, so avoid running tests concurrently against the same paths.
 
 When a build command fails because of a MetaBASIC source error, the extension parses compiler output and adds entries to VS Code's Problems panel. Selecting a problem jumps to the reported `.mbas` source location.
 
@@ -139,8 +138,9 @@ When no tool configuration is found, launch commands report the project-local pa
 - `metabasic.profile`: `debug`, `balanced`, or `release`.
 - `metabasic.runExternalTools`: compatibility setting; use the explicit Deploy commands to run external packaging tools.
 - `metabasic.restartEmulators`: whether launch commands request an emulator restart. KC 85 uses isolated JKCEMU sessions and does not support this option.
-- `metabasic.mirrorTestOutput`: whether launch test commands pass `--printer-output`.
-- `metabasic.testOutputDevice`: `target-default`, `printer`, `text-printer`, `shared-drive`, or `rs232` when mirrored test output is enabled.
+- `metabasic.mirrorTestOutput`: whether build test commands mirror test output. Launch Tests always captures output.
+- `metabasic.testOutputDevice`: `target-default`, `printer`, `text-printer`, `shared-drive`, or `rs232` for test output. Device overrides must be supported by the selected computer; use `target-default` for KC 85 and Agon.
+- `metabasic.testTimeoutSeconds`: maximum time to build, launch, and receive a complete test capture per computer (default 180 seconds).
 - `metabasic.atariEmulator`: restrict all-computer launches to `altirra`, `atari800`, or `auto` (prefer Altirra); `all` includes both when configured. The named-computer picker is independent of this setting.
 
 ## Next Milestones

@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { basename, join, resolve } from "node:path";
 import { buildTarget, outputPathFor, programIdentity } from "./build-target.mjs";
 import { loadToolConfiguration, resolveTargetConfiguration } from "../target-configurations.mjs";
+import { reportTestLaunch } from "./test-launch-report.mjs";
 
 export function parseAppleWinArgs(argv) {
   const options = { source: "examples/array-demo.mbas", profile: "release", outDir: "build", configPath: "scripts/tools.local.json", targetConfiguration: "apple2", runBuild: true };
@@ -79,6 +80,7 @@ export async function launchAppleWin(options) {
   if (options.restart) spawnSync("taskkill", ["/F", "/IM", basename(executable)], { cwd, stdio: "ignore", windowsHide: true });
   const child = spawn(executable, ["-conf", ini, "-d1", disk, "-s7", "empty", "-s1", "parallel", "-model", "apple2ee", "-noreg", "-no-printscreen-dlg", ...(options.testPrinterOutput ? ["-clock-multiplier", "3.9"] : [])], { cwd, detached: !options.testPrinterOutput, stdio: "ignore", windowsHide: options.hidden === true });
   await new Promise((done, fail) => { child.once("spawn", done); child.once("error", fail); });
+  if (options.testPrinterOutput) reportTestLaunch({ pid: child.pid, capture: printer, managed: true });
   if (options.testPrinterOutput) {
     const deadline = Date.now() + Number(options.timeout ?? 180) * 1000;
     let captured = "";

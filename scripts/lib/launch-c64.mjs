@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { buildTarget, outputPathFor, programIdentity } from "./build-target.mjs";
 import { parseDeviceKind } from "../device-options.mjs";
 import { loadToolConfiguration, resolveTargetConfiguration } from "../target-configurations.mjs";
+import { reportTestLaunch } from "./test-launch-report.mjs";
 
 const defaultSource = "examples/colors.mbas";
 const defaultOutDir = "build";
@@ -76,8 +77,10 @@ async function launchC64(options) {
   if (options.testPrinterOutput) {
     await prepareDeviceOutput(testOutputDevice === "rs232" ? replacements.rs232Output : replacements.printerOutput);
   }
+  let captureHelper;
   if (options.testPrinterOutput && testOutputDevice === "rs232") {
-    replacements.rs232Endpoint = await startRs232Capture(cwd, replacements.rs232Output, options, emulator, program.name);
+    captureHelper = await startRs232Capture(cwd, replacements.rs232Output, options, emulator, program.name);
+    replacements.rs232Endpoint = captureHelper.endpoint;
   }
   const deviceArgs = testOutputDevice === "rs232" ? emulator.rs232Args ?? [] : emulator.printerArgs ?? [];
   const argsTemplate = c64EmulatorArgsTemplate(emulator, {
@@ -94,6 +97,11 @@ async function launchC64(options) {
     stdio: "ignore",
     windowsHide: options.hidden
   });
+  if (options.testMode && options.testPrinterOutput && process.env.METABASIC_TEST_RUN_TOKEN) {
+    try { await new Promise((done, fail) => { child.once("spawn", done); child.once("error", fail); }); }
+    catch (error) { if (captureHelper?.pid) { try { process.kill(captureHelper.pid); } catch {} } throw error; }
+    reportTestLaunch({ pid: child.pid, helperPid: captureHelper?.pid, capture: testOutputDevice === "rs232" ? replacements.rs232Output : replacements.printerOutput, managed: false });
+  }
   child.unref();
 
   console.log(
@@ -289,7 +297,7 @@ async function startRs232Capture(cwd, outputPath, options, emulator, sourceName)
   child.unref();
 
   const ready = await waitForCaptureReady(readyPath);
-  return `${ready.host}:${ready.port}`;
+  return { endpoint: `${ready.host}:${ready.port}`, pid: child.pid };
 }
 
 async function waitForCaptureReady(readyPath) {

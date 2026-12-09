@@ -136,7 +136,13 @@
         "metabasic.mirrorTestOutput": {
           "type": "boolean",
           "default": false,
-          "description": "Mirror generated test-runner output to the configured target device during launch test commands."
+          "description": "Mirror generated test-runner output when building tests. Launch Tests always captures output to verify results."
+        },
+        "metabasic.testTimeoutSeconds": {
+          "type": "number",
+          "minimum": 1,
+          "default": 180,
+          "description": "Maximum time in seconds to build and capture each native test run."
         },
         "metabasic.testOutputDevice": {
           "type": "string",

@@ -34,7 +34,7 @@ function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.buildTests", () => runProjectCommand(context, { action: "Build Tests", script: "scripts/build-all.mjs", testMode: true, skipExternalTools: true })));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.launchProject", () => runProjectCommand(context, { action: "Launch Project", script: "scripts/launch-all-targets.mjs", launch: true })));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.launchTarget", () => launchTarget(context)));
-  context.subscriptions.push(vscode.commands.registerCommand("metabasic.launchTests", () => runProjectCommand(context, { action: "Launch Tests", script: "scripts/launch-all-targets.mjs", launch: true, testMode: true })));
+  context.subscriptions.push(vscode.commands.registerCommand("metabasic.launchTests", () => runProjectCommand(context, { action: "Launch Tests", script: "scripts/run-project-tests.mjs", launch: true, testMode: true, testResults: true })));
 }
 
 function deactivate() {}
@@ -233,7 +233,7 @@ async function runProjectCommand(context, options) {
 
   try {
     await run(invocation.command, invocation.args, toolRoot, invocation.env);
-    const result = options.launch ? "launched; check the emulator and any test capture for results" : "finished";
+    const result = options.testResults ? "passed on all selected computers; see the MetaBASIC output for details" : options.launch ? "launched; check the emulator and any test capture for results" : "finished";
     vscode.window.showInformationMessage(`MetaBASIC ${options.action.toLowerCase()} ${result} for ${workspaceFolder.name}.`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -242,7 +242,7 @@ async function runProjectCommand(context, options) {
       output.appendLine("");
       output.appendLine(`Found ${foundDiagnostics} diagnostic${foundDiagnostics === 1 ? "" : "s"}. See the Problems panel.`);
     }
-    vscode.window.showErrorMessage(`MetaBASIC ${options.action.toLowerCase()} failed: ${message}`);
+    vscode.window.showErrorMessage(options.testResults ? "MetaBASIC tests failed or could not be verified. See the MetaBASIC output for details." : `MetaBASIC ${options.action.toLowerCase()} failed: ${message}`);
   }
 }
 
@@ -259,7 +259,7 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
 
   if (options.testMode) {
     args.push("--run-tests");
-    if (config.get("mirrorTestOutput", false)) {
+    if (options.testResults || config.get("mirrorTestOutput", false)) {
       args.push("--printer-output");
       const testOutputDevice = config.get("testOutputDevice", "target-default");
       if (testOutputDevice !== "target-default") {
@@ -268,7 +268,7 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
     }
   }
 
-  if (options.launch && script === "scripts/launch-all-targets.mjs") {
+  if (options.launch && (script === "scripts/launch-all-targets.mjs" || options.testResults)) {
     const selection = config.get("atariEmulator", "all");
     if (selection !== "all") {
       const computers = configuredComputers(projectPath, config);
@@ -280,7 +280,9 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
     }
   }
 
-  if (options.launch && options.emulatorType !== "jkcemu" && config.get("restartEmulators", true)) {
+  if (options.testResults) args.push("--timeout", String(config.get("testTimeoutSeconds", 180)));
+
+  if (options.launch && !options.testResults && options.emulatorType !== "jkcemu" && config.get("restartEmulators", true)) {
     args.push("--restart");
   }
 
@@ -349,7 +351,7 @@ function run(command, args, cwd, extraEnv = {}) {
       error.transcript = transcript;
       reject(error);
     });
-    child.on("exit", (code, signal) => {
+    child.on("close", (code, signal) => {
       if (code === 0) {
         resolve(transcript);
         return;

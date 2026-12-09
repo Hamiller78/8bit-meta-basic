@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { buildTarget, outputPathFor, programIdentity } from "./build-target.mjs";
 import { kc85AutoInputProfile, kc85AutoLoadProfile } from "./jkcemu.mjs";
 import { loadToolConfiguration, resolveTargetConfiguration } from "../target-configurations.mjs";
+import { reportTestLaunch } from "./test-launch-report.mjs";
 
 export async function launchKc85(options) {
   if (process.platform !== "win32") throw new Error("JKCEMU launch currently supports Windows only.");
@@ -48,6 +49,10 @@ export async function launchKc85(options) {
     const child = spawn(consoleJava, ["-cp", jar, helper, capturePath, String(options.timeoutMs ?? 180000)], {
       cwd, env: { ...process.env, APPDATA: appData }, stdio: "inherit", windowsHide: options.hidden === true
     });
+    if (process.env.METABASIC_TEST_RUN_TOKEN) {
+      await new Promise((done, fail) => { child.once("spawn", done); child.once("error", fail); });
+      reportTestLaunch({ pid: child.pid, capture: capturePath, managed: true });
+    }
     const code = await new Promise((resolveExit, rejectExit) => {
       child.once("error", rejectExit);
       child.once("exit", resolveExit);

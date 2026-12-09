@@ -57,7 +57,7 @@ function harness(settings: Record<string, unknown> = {}) {
     environments.push(options.env);
     const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter };
     child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
-    queueMicrotask(() => child.emit("exit", 0, null));
+    queueMicrotask(() => child.emit("close", 0, null));
     return child;
   } };
   const extension = { exports: {} as { activate: (context: unknown) => void } };
@@ -178,12 +178,14 @@ describe("VS Code command integration", () => {
     const h = harness({ atariEmulator: "atari800", mirrorTestOutput: true, testOutputDevice: "target-default" });
     await h.handlers["metabasic.launchProject"](); await h.handlers["metabasic.launchTests"]();
     for (const args of h.calls) {
-      expect(basename(args[0])).toBe("launch-all-targets.mjs");
       expect(args).not.toContain("--atari-emulator");
       expect(args).toContain("spectrum128"); expect(args).toContain("secondAtari");
       expect(args).not.toContain("firstAtari"); expect(args).toContain("kc85");
     }
+    expect(basename(h.calls[0][0])).toBe("launch-all-targets.mjs");
+    expect(basename(h.calls[1][0])).toBe("run-project-tests.mjs");
     expect(h.calls[1]).toContain("--run-tests"); expect(h.calls[1]).toContain("--printer-output");
+    expect(h.calls[1]).not.toContain("--restart");
   });
 
   it("launches all configured computers by default without the obsolete Atari option", async () => {

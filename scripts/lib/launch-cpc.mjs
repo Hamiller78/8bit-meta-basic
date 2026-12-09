@@ -5,6 +5,7 @@ import { buildTarget, outputPathFor, programIdentity } from "./build-target.mjs"
 import { capriceConfiguration, capriceLaunchArguments, instrumentCpcTestListing } from "./caprice32.mjs";
 import { createCpcDataDisk } from "./cpc-disk.mjs";
 import { loadToolConfiguration, resolveTargetConfiguration } from "../target-configurations.mjs";
+import { reportTestLaunch } from "./test-launch-report.mjs";
 
 export async function launchCpc(options) {
   const spawnOptions = capriceSpawnOptions(options.hidden, process.platform, !(options.testMode && options.testPrinterOutput));
@@ -43,6 +44,7 @@ export async function launchCpc(options) {
     child.once("spawn", resolveStart);
     child.once("error", rejectStart);
   });
+  if (options.testMode && options.testPrinterOutput) reportTestLaunch({ pid: child.pid, capture, managed: true });
   console.log(`launched ${options.targetConfiguration} with ${diskPath}`);
   if (!options.testMode || !options.testPrinterOutput) {
     child.unref();

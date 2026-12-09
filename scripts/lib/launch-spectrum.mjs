@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { buildTarget, outputPathFor, programIdentity } from "./build-target.mjs";
 import { parseDeviceKind } from "../device-options.mjs";
 import { loadToolConfiguration, resolveTargetConfiguration } from "../target-configurations.mjs";
+import { reportTestLaunch } from "./test-launch-report.mjs";
 
 const defaultSource = "examples/colors.mbas";
 const defaultOutDir = "build";
@@ -89,6 +90,10 @@ async function launchSpectrum(options) {
     stdio: "ignore",
     windowsHide: options.hidden
   });
+  if (options.testMode && options.testPrinterOutput && process.env.METABASIC_TEST_RUN_TOKEN) {
+    await new Promise((done, fail) => { child.once("spawn", done); child.once("error", fail); });
+    reportTestLaunch({ pid: child.pid, capture: testOutputDevice === "rs232" ? replacements.rs232Output : replacements.printerOutput, managed: false });
+  }
   child.unref();
 
   console.log(

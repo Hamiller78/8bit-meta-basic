@@ -6,6 +6,7 @@ import { buildTarget, outputPathFor, programIdentity } from "./build-target.mjs"
 import { parseDeviceKind } from "../device-options.mjs";
 import { loadToolConfiguration, resolveTargetConfiguration } from "../target-configurations.mjs";
 import { tokenizeAgonBasic } from "./agon-basic-tokenizer.mjs";
+import { reportTestLaunch } from "./test-launch-report.mjs";
 
 const defaultSource = "examples/colors.mbas";
 const defaultOutDir = "build";
@@ -62,6 +63,10 @@ export async function launchAgon(options) {
     ? { ...process.env, SDL_VIDEODRIVER: "dummy", SDL_RENDER_DRIVER: "software" }
     : process.env;
   const child = spawn(emulatorPath, args, { cwd: emulator.workingDirectory ? resolve(cwd, emulator.workingDirectory) : cwd, detached: true, stdio: "ignore", windowsHide: options.hidden, env });
+  if (options.testMode && options.testPrinterOutput && process.env.METABASIC_TEST_RUN_TOKEN) {
+    await new Promise((done, fail) => { child.once("spawn", done); child.once("error", fail); });
+    reportTestLaunch({ pid: child.pid, capture: resolve(sdcardPath, "MCP.DAT"), error: resolve(sdcardPath, "MCP.ERR"), managed: false });
+  }
   child.unref();
   console.log(`launched target configuration "${options.targetConfiguration}" (${targetConfiguration.computer?.model ?? "Agon Light"}) in ${emulator.name ?? "Fab Agon Emulator"} with ${relativeToCwd(cwd, artifact)}`);
 }
