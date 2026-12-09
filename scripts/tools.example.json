@@ -201,9 +201,9 @@
       "emulator": {
         "type": "fab-agon",
         "name": "Fab Agon Emulator",
-        "path": "C:\\Emulator\\AgonLight\\fab-agon-emulator-v1.2.5-windows-x64\\fab-agon-emulator.exe",
-        "workingDirectory": "C:\\Emulator\\AgonLight\\fab-agon-emulator-v1.2.5-windows-x64",
-        "sdcardPath": "C:\\Emulator\\AgonLight\\fab-agon-emulator-v1.2.5-windows-x64\\basiccard",
+        "path": "",
+        "workingDirectory": "",
+        "sdcardPath": "",
         "basicBinary": "bin/bbcbasic24.bin",
         "cardProgramName": "metabasic.bbc",
         "args": ["--sdcard", "{sdcard}"]

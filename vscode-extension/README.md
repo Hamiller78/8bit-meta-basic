@@ -10,6 +10,7 @@ Implemented so far:
 - Turns compiler errors in `file:line:column: message` format into VS Code Problems diagnostics.
 - Includes the compiled MetaBASIC compiler and helper scripts when packaged as a `.vsix`.
 - Creates projects and modules, and copies bundled examples into new project folders.
+- Creates or updates project tool configuration and helps select installed tools.
 
 After installing or updating a VSIX, run **Developer: Reload Window** in VS Code
 to activate its language grammar and bundled tools. Highlighting covers the
@@ -21,6 +22,7 @@ Current commands:
 - `MetaBASIC: New Project...`
 - `MetaBASIC: New Module...`
 - `MetaBASIC: Create Project from Example...`
+- `MetaBASIC: Configure Tools...`
 - `MetaBASIC: Build Project`
 - `MetaBASIC: Build Target...`
 - `MetaBASIC: Deploy Project`
@@ -100,7 +102,27 @@ Packaged `.vsix` builds use the bundled compiler tools by default. If you want t
 }
 ```
 
-Converter and emulator paths are still local machine configuration. Put them in `metabasic-tools.json` in the open project folder, or point `metabasic.toolConfig` at another JSON file using the same shape as `scripts/tools.example.json`. A project-local `tools.local.json` is also accepted as a compatibility fallback. Launch and deploy commands need this configuration because the extension cannot know where Fuse, Altirra, VICE, `bas2tap`, `petcat`, or the Atari tokenizer live on your machine.
+Run **MetaBASIC: Configure Tools...** with a project open. Select the packaging
+tools, emulators, and required support files or folders you want to locate; the
+command asks for each selected location. Accepting an empty selection creates the
+unconfigured template. The resulting `metabasic-tools.json` opens for review.
+Rerun the command to update selected paths without replacing other settings.
+Cancelling a location picker saves no changes; save any unsaved editor changes
+before running setup.
+
+By default the file lives in the project folder. `metabasic.toolConfig` can point
+to another JSON file, including an absolute user-level path shared by projects.
+If no explicit setting or project file exists, an existing project-local
+`tools.local.json` is used as a compatibility fallback. These files can contain
+machine-specific paths; keep them out of source control when appropriate.
+
+The bundled template contains configuration only: setup does not install or
+bundle emulators, Java, ROMs, or external packaging tools. Built-in Agon and
+KC 85 tokenizers and CPC disk packaging do not require external packaging tools.
+Choose files compatible with the supplied command arguments and adjust the JSON
+for your installed versions and machine setup. In particular, Altirra's H: host
+device mapping must also be configured inside Altirra; see the
+[running guide](../docs/running-programs.md#atari-800xl-with-altirra).
 
 Within the extension, relative host paths in the tool configuration resolve
 against the selected project folder. Absolute paths remain unchanged. The Agon
@@ -124,4 +146,4 @@ When no tool configuration is found, launch commands report the project-local pa
 ## Next Milestones
 
 - Add snippets for common MetaBASIC structures.
-- Add tool configuration creation and setup guidance.
+- Improve discovery and verification of external tool installations.

@@ -30,18 +30,23 @@ function harness(settings: Record<string, unknown> = {}) {
   const uri = { fsPath: project };
   let selected = "";
   let input = "";
+  let selectedMany: string[] = [];
+  let dialogResults: Array<string | undefined> = [];
   const vscode = {
     window: {
       activeTextEditor: undefined,
       createOutputChannel: () => output,
-      showQuickPick: async (choices: Array<{ value?: string; label?: string }>) => choices.find((item) => item.value === selected || item.label === selected),
-      showOpenDialog: async () => [{ fsPath: project }],
+      showQuickPick: async (choices: Array<{ value?: string; label?: string }>, options?: { canPickMany?: boolean }) => options?.canPickMany ? choices.filter((item) => selectedMany.includes(item.label ?? "")) : choices.find((item) => item.value === selected || item.label === selected),
+      showOpenDialog: async () => dialogResults.length ? ((value) => value === undefined ? undefined : [{ fsPath: value }])(dialogResults.shift()) : [{ fsPath: project }],
       showInputBox: async () => input,
+      showTextDocument: async () => undefined,
       showErrorMessage: (value: string) => messages.push(value),
       showInformationMessage: (value: string) => messages.push(value)
     },
     workspace: {
       workspaceFolders: [{ name: "external-project", uri }],
+      textDocuments: [] as Array<{ uri: { fsPath: string }; isDirty: boolean }>,
+      openTextDocument: async (filename: string) => ({ uri: { fsPath: filename } }),
       getWorkspaceFolder: () => undefined,
       getConfiguration: () => ({ get: (name: string, fallback: unknown) => name === "toolRoot" ? root : settings[name] ?? fallback })
     },
@@ -59,14 +64,61 @@ function harness(settings: Record<string, unknown> = {}) {
   const extensionPath = resolve("vscode-extension");
   const source = readFileSync(join(extensionPath, "extension.js"), "utf8");
   runInNewContext(source, {
-    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : realRequire(id),
+    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : realRequire(id),
     module: extension, exports: extension.exports, process, console, __dirname: extensionPath
   }, { filename: join(extensionPath, "extension.js") });
   extension.exports.activate({ extensionPath, subscriptions: [] });
-  return { project, calls, environments, handlers, messages, select: (value: string) => { selected = value; }, enter: (value: string) => { input = value; } };
+  return { project, calls, environments, handlers, messages, vscode, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; } };
 }
 
 describe("VS Code command integration", () => {
+  it("creates a portable tool template and stores selected emulator paths", async () => {
+    const h = harness();
+    rmSync(join(h.project, "metabasic-tools.json"));
+    const emulator = join(h.project, "fuse.exe");
+    h.selectMany("spectrum48: emulator"); h.choosePaths(emulator);
+    await h.handlers["metabasic.configureTools"]();
+    const config = JSON.parse(readFileSync(join(h.project, "metabasic-tools.json"), "utf8"));
+    expect(config.targetConfigurations.spectrum48.emulator.path).toBe(emulator);
+    expect(config.targetConfigurations.agon.emulator.path).toBe("");
+    expect(config.targetConfigurations.agon.emulator.sdcardPath).toBe("");
+    expect(h.messages.at(-1)).toContain("created");
+  });
+
+  it("updates only selected paths and cancels without writing", async () => {
+    const h = harness();
+    const configPath = join(h.project, "metabasic-tools.json");
+    const previous = readFileSync(configPath, "utf8");
+    h.selectMany("spectrum128: emulator", "firstAtari: emulator");
+    h.choosePaths(join(h.project, "fuse.exe"), undefined);
+    await h.handlers["metabasic.configureTools"]();
+    expect(readFileSync(configPath, "utf8")).toBe(previous);
+    h.selectMany("spectrum128: emulator"); h.choosePaths(join(h.project, "fuse.exe"));
+    await h.handlers["metabasic.configureTools"]();
+    const config = JSON.parse(readFileSync(configPath, "utf8"));
+    expect(config.targetConfigurations.spectrum128.emulator.path).toBe(join(h.project, "fuse.exe"));
+    expect(config.targetConfigurations.firstAtari.emulator.path).toBe("altirra");
+  });
+
+  it("refuses to overwrite unsaved editor changes", async () => {
+    const h = harness();
+    const configPath = join(h.project, "metabasic-tools.json");
+    const previous = readFileSync(configPath, "utf8");
+    h.vscode.workspace.textDocuments.push({ uri: { fsPath: configPath }, isDirty: true });
+    await h.handlers["metabasic.configureTools"]();
+    expect(readFileSync(configPath, "utf8")).toBe(previous);
+    expect(h.messages.at(-1)).toContain("Save the open changes");
+  });
+
+  it("creates a template at the configured tool-config location without changing the project fallback", async () => {
+    const h = harness({ toolConfig: "settings/shared-tools.json" });
+    const fallback = join(h.project, "metabasic-tools.json");
+    const previous = readFileSync(fallback, "utf8");
+    mkdirSync(join(h.project, "settings"));
+    await h.handlers["metabasic.configureTools"]();
+    expect(JSON.parse(readFileSync(join(h.project, "settings", "shared-tools.json"), "utf8")).targetConfigurations.agon.emulator.path).toBe("");
+    expect(readFileSync(fallback, "utf8")).toBe(previous);
+  });
   it("creates projects and adds modules using the existing scaffolder", async () => {
     const h = harness();
     h.enter("new-game"); await h.handlers["metabasic.newProject"]();

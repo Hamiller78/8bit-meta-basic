@@ -18,6 +18,7 @@
     "onCommand:metabasic.newProject",
     "onCommand:metabasic.newModule",
     "onCommand:metabasic.copyExample",
+    "onCommand:metabasic.configureTools",
     "onCommand:metabasic.buildProject",
     "onCommand:metabasic.buildTarget",
     "onCommand:metabasic.deployProject",
@@ -61,6 +62,10 @@
       {
         "command": "metabasic.copyExample",
         "title": "MetaBASIC: Create Project from Example..."
+      },
+      {
+        "command": "metabasic.configureTools",
+        "title": "MetaBASIC: Configure Tools..."
       },
       {
         "command": "metabasic.buildProject",

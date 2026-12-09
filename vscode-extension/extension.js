@@ -4,6 +4,7 @@ const path = require("node:path");
 const vscode = require("vscode");
 const { createMetaBasicDiagnostics } = require("./diagnostics");
 const { listExamples, copyExample, projectNameError } = require("./examples");
+const { setupChoices, loadSetup, saveSetup } = require("./tool-setup");
 
 const output = vscode.window.createOutputChannel("MetaBASIC");
 const diagnostics = createMetaBasicDiagnostics(output);
@@ -25,6 +26,7 @@ function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.newProject", () => newProject(context)));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.newModule", () => newModule(context)));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.copyExample", () => createFromExample(context)));
+  context.subscriptions.push(vscode.commands.registerCommand("metabasic.configureTools", () => configureTools(context)));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.buildProject", () => runProjectCommand(context, { action: "Build Project", script: "scripts/build-all.mjs", skipExternalTools: true })));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.buildTarget", () => buildTarget(context, { skipExternalTools: true })));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.deployProject", () => runProjectCommand(context, { action: "Deploy Project", script: "scripts/build-all.mjs", forceExternalTools: true })));
@@ -36,6 +38,44 @@ function activate(context) {
 }
 
 function deactivate() {}
+
+async function configureTools(context) {
+  const folder = pickWorkspaceFolder();
+  if (!folder) { vscode.window.showErrorMessage("Open a MetaBASIC project folder before configuring tools."); return; }
+  const projectPath = folder.uri.fsPath;
+  const config = vscode.workspace.getConfiguration("metabasic", folder.uri);
+  const configPath = resolveToolConfig(projectPath, config) ?? path.join(projectPath, "metabasic-tools.json");
+  try {
+    const normalize = (value) => process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value);
+    const hasUnsavedChanges = () => (vscode.workspace.textDocuments ?? []).some((document) => document.isDirty && normalize(document.uri.fsPath) === normalize(configPath));
+    if (hasUnsavedChanges()) throw new Error(`Save the open changes to ${configPath} before running tool setup.`);
+    const template = path.join(resolveToolRoot(context), "scripts", "tools.example.json");
+    const { configuration, original } = await loadSetup(configPath, template);
+    const choices = setupChoices(configuration, projectPath);
+    const selected = await vscode.window.showQuickPick(choices, {
+      canPickMany: true,
+      placeHolder: original === undefined ? "Select locations to configure, or accept none to create the template" : "Select locations to update, or accept none to review the configuration"
+    });
+    if (!selected) return;
+    for (const choice of selected) {
+      const selectedPath = await vscode.window.showOpenDialog({
+        canSelectFiles: choice.kind === "file", canSelectFolders: choice.kind === "folder", canSelectMany: false,
+        openLabel: "Select", title: choice.label
+      });
+      if (!selectedPath?.length) { vscode.window.showInformationMessage("Tool setup cancelled; no changes were saved."); return; }
+      choice.apply(selectedPath[0].fsPath);
+    }
+    if (original === undefined || selected.length > 0) {
+      if (hasUnsavedChanges()) throw new Error(`Save the open changes to ${configPath} before running tool setup.`);
+      await saveSetup(configPath, configuration, original);
+    }
+    const document = await vscode.workspace.openTextDocument(configPath);
+    await vscode.window.showTextDocument(document, { preview: false });
+    vscode.window.showInformationMessage(`MetaBASIC tool configuration ${original === undefined ? "created" : selected.length ? "updated" : "opened"}: ${configPath}`);
+  } catch (error) {
+    vscode.window.showErrorMessage(`Could not configure MetaBASIC tools: ${error.message}`);
+  }
+}
 
 async function selectProjectDestination(defaultName) {
   const parents = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: "Select parent folder" });

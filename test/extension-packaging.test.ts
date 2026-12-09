@@ -21,10 +21,12 @@ describe("VS Code extension packaging", () => {
       await writeFile(join(root, "scripts", "build-all.mjs"), 'import "./lib/build-target.mjs";\n');
       await writeFile(join(root, "scripts", "lib", "build-target.mjs"), 'export const ready = true;\n');
       await writeFile(join(root, "scripts", "tools.local.json"), '{"private":true}');
+      await writeFile(join(root, "scripts", "tools.example.json"), '{"targets":{}}');
       await writeFile(join(root, "dist", "cli.js"), "export {};\n");
       execFileSync(process.execPath, [join(root, "scripts", "package-vscode-extension.mjs")]);
       expect(await readFile(join(root, "vscode-extension", "tools", "scripts", "lib", "build-target.mjs"), "utf8")).toContain("ready");
       await expect(readFile(join(root, "vscode-extension", "tools", "scripts", "tools.local.json"), "utf8")).rejects.toThrow();
+      expect(JSON.parse(await readFile(join(root, "vscode-extension", "tools", "scripts", "tools.example.json"), "utf8"))).toEqual({ targets: {} });
       expect(await readFile(join(root, "vscode-extension", "tools", "examples", "demo", "source", "main.mbas"), "utf8")).toContain("READY");
       expect(await readFile(join(root, "vscode-extension", "tools", "examples", "colors.mbas"), "utf8")).toContain("COLORS");
       await expect(readFile(join(root, "vscode-extension", "tools", "examples", "demo", "build", "old.bas"), "utf8")).rejects.toThrow();
