@@ -6,6 +6,7 @@ const { createMetaBasicDiagnostics } = require("./diagnostics");
 const { listExamples, copyExample, projectNameError } = require("./examples");
 const { setupChoices, loadSetup, saveSetup } = require("./tool-setup");
 const { renderToolSetup } = require("./tool-setup-view");
+const { prepareAppleWin } = require("./applewin-setup");
 
 const output = vscode.window.createOutputChannel("MetaBASIC");
 const diagnostics = createMetaBasicDiagnostics(output);
@@ -56,9 +57,34 @@ async function configureTools(context) {
     panel.webview.html = renderToolSetup(choices, configuration, configPath);
     await new Promise((resolve) => {
       let saving = false;
-      panel.onDidDispose(resolve);
+      let preparing = false;
+      let alive = true;
+      panel.onDidDispose(() => { alive = false; resolve(); });
       panel.webview.onDidReceiveMessage(async (message) => {
         if (message?.command === "cancel") { panel.dispose(); return; }
+        if (message?.command === "prepareAppleWin" && !preparing && Number.isInteger(message.index) && Number.isInteger(choices[message.index]?.appleWinEmulatorIndex) && typeof message.executable === "string") {
+          const executable = message.executable.trim();
+          if (!executable) { vscode.window.showErrorMessage("Select the AppleWin emulator above before starting its first-time setup."); return; }
+          if (process.platform !== "win32") { vscode.window.showErrorMessage("AppleWin setup currently supports Windows only."); return; }
+          preparing = true;
+          await panel.webview.postMessage({ command: "busy", value: true });
+          try {
+            const action = await vscode.window.showInformationMessage("AppleWin will open and show its license. Review it, select I accept if you agree, then close AppleWin to return here. Your other AppleWin settings will not be changed.", { modal: true }, "Open AppleWin");
+            if (action !== "Open AppleWin" || !alive) return;
+            const resolved = path.isAbsolute(executable) ? executable : path.resolve(projectPath ?? path.dirname(configPath), executable);
+            const setupPath = await prepareAppleWin(resolved, context.globalStorageUri.fsPath);
+            if (alive) {
+              await panel.webview.postMessage({ command: "selected", index: message.index, value: setupPath });
+              vscode.window.showInformationMessage("AppleWin setup completed. Select Save to keep the configuration.");
+            }
+          } catch (error) {
+            if (alive) vscode.window.showErrorMessage(`Could not complete AppleWin setup: ${error.message}`);
+          } finally {
+            preparing = false;
+            if (alive) await panel.webview.postMessage({ command: "busy", value: false });
+          }
+          return;
+        }
         if (message?.command === "browse" && Number.isInteger(message.index) && choices[message.index]) {
           const choice = choices[message.index];
           const selected = await vscode.window.showOpenDialog({
@@ -68,7 +94,7 @@ async function configureTools(context) {
           if (selected?.length) await panel.webview.postMessage({ command: "selected", index: message.index, value: selected[0].fsPath });
           return;
         }
-        if (message?.command !== "save" || saving || !Array.isArray(message.edits)) return;
+        if (message?.command !== "save" || saving || preparing || !Array.isArray(message.edits)) return;
         if (message.edits.some((edit) => !Number.isInteger(edit.index) || !choices[edit.index] || typeof edit.value !== "string")) return;
         saving = true;
         try {

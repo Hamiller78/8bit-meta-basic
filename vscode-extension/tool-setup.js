@@ -5,7 +5,9 @@ function setupChoices(configuration, projectRoot) {
   const choices = [];
   const add = (label, object, field, kind, description, onSelect, dialogTitle) => {
     const value = typeof object[field] === "string" ? object[field] : "";
-    choices.push({ label, description, value, kind, dialogTitle, apply(value) { if (onSelect) onSelect(value); else object[field] = value; } });
+    const choice = { label, description, value, kind, dialogTitle, apply(value) { if (onSelect) onSelect(value); else object[field] = value; } };
+    choices.push(choice);
+    return choice;
   };
   const petcatFor = (target) => Array.isArray(target?.tools)
     ? target.tools.find((tool) => tool?.name === "petcat")
@@ -35,7 +37,7 @@ function setupChoices(configuration, projectRoot) {
   for (const [name, configurationTarget] of Object.entries(configuration.targetConfigurations ?? {})) {
     const emulator = configurationTarget?.emulator;
     if (!emulator || typeof emulator !== "object" || !emulator.type) continue;
-    add(`${name}: emulator`, emulator, "path", "file", `Runs programs and tests in ${emulator.name ?? emulator.type}.`);
+    const emulatorChoice = add(`${name}: emulator`, emulator, "path", "file", `Runs programs and tests in ${emulator.name ?? emulator.type}.`);
     if (emulator.type === "fab-agon") {
       add(`${name}: SD card folder`, emulator, "sdcardPath", "folder", "Virtual SD card used to load programs and capture test results.");
       add(`${name}: working folder`, emulator, "workingDirectory", "folder", "Optional working folder for Fab Agon.");
@@ -43,7 +45,8 @@ function setupChoices(configuration, projectRoot) {
     if (emulator.type === "applewin") {
       add(`${name}: DOS system disk`, emulator, "dosDisk", "file", "DOS 3.3 system disk with HELLO; not a blank disk", undefined, "Select an Apple DOS 3.3 system disk containing HELLO (not a blank disk)");
       add(`${name}: AppleCommander JAR`, emulator, "appleCommander", "file", "Java tool that puts the compiled program on a copy of the Apple II disk.");
-      add(`${name}: accepted AppleWin configuration`, emulator, "acceptedConfig", "file", "AppleWin settings file recording acceptance of the installed version's license.");
+      const appleSetup = add(`${name}: AppleWin first-time setup`, emulator, "acceptedConfig", "file", "Open AppleWin once, review its license, and close it. MetaBASIC remembers the setup.");
+      appleSetup.appleWinEmulatorIndex = choices.indexOf(emulatorChoice);
     }
     if (emulator.type === "applewin" || emulator.type === "jkcemu") add(`${name}: Java executable`, emulator, "javaPath", "file", "Runs the Java tool; leave empty when Java is on PATH.");
     if (emulator.type === "caprice32") add(`${name}: Caprice32 configuration`, emulator, "configPath", "file", "Optional settings file; defaults to the one beside the emulator.");

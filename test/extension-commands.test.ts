@@ -33,6 +33,7 @@ function harness(settings: Record<string, unknown> = {}) {
   let input = "";
   let selectedMany: string[] = [];
   let dialogResults: Array<string | undefined> = [];
+  let prepareApple = false;
   const vscode = {
     window: {
       activeTextEditor: undefined,
@@ -43,7 +44,7 @@ function harness(settings: Record<string, unknown> = {}) {
         const panel = {
           webview: {
             html: "",
-            postMessage: async (message: { index: number; value: string }) => { selectedPaths.push({ index: message.index, value: message.value }); return true; },
+            postMessage: async (message: { command: string; index: number; value: string }) => { if (message.command === "selected") selectedPaths.push({ index: message.index, value: message.value }); return true; },
             onDidReceiveMessage: (callback: (message: unknown) => Promise<void>) => {
               queueMicrotask(async () => {
                 const rows = [...panel.webview.html.matchAll(/data-label="([^"]+)"[\s\S]*?data-index="(\d+)"/gu)];
@@ -54,6 +55,10 @@ function harness(settings: Record<string, unknown> = {}) {
                     await callback({ command: "browse", index: Number(row[2]) });
                     if (selectedPaths.length === count) { panel.dispose(); return; }
                   }
+                }
+                if (prepareApple) {
+                  const row = rows.find((item) => item[1] === "apple2: AppleWin first-time setup");
+                  if (row) await callback({ command: "prepareAppleWin", index: Number(row[2]), executable: join(project, "AppleWin.exe") });
                 }
                 await callback({ command: "save", edits: selectedPaths });
               });
@@ -70,7 +75,7 @@ function harness(settings: Record<string, unknown> = {}) {
       showInputBox: async () => input,
       showTextDocument: async () => undefined,
       showErrorMessage: (value: string) => messages.push(value),
-      showInformationMessage: (value: string) => messages.push(value)
+      showInformationMessage: (value: string, options?: { modal?: boolean }) => { messages.push(value); return options?.modal ? Promise.resolve("Open AppleWin") : undefined; }
     },
     workspace: {
       workspaceFolders: [{ name: "external-project", uri }],
@@ -94,11 +99,11 @@ function harness(settings: Record<string, unknown> = {}) {
   const extensionPath = resolve("vscode-extension");
   const source = readFileSync(join(extensionPath, "extension.js"), "utf8");
   runInNewContext(source, {
-    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : id === "./tool-setup-view" ? realRequire(resolve("vscode-extension/tool-setup-view.js")) : realRequire(id),
+    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : id === "./tool-setup-view" ? realRequire(resolve("vscode-extension/tool-setup-view.js")) : id === "./applewin-setup" ? { prepareAppleWin: async () => join(globalStorage, "applewin", "setup", "applewin.ini") } : realRequire(id),
     module: extension, exports: extension.exports, process, console, __dirname: extensionPath
   }, { filename: join(extensionPath, "extension.js") });
   extension.exports.activate({ extensionPath, globalStorageUri: { fsPath: globalStorage }, subscriptions: [] });
-  return { project, globalStorage, calls, environments, handlers, messages, vscode, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; } };
+  return { project, globalStorage, calls, environments, handlers, messages, vscode, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; }, prepareApple: () => { prepareApple = true; } };
 }
 
 describe("VS Code command integration", () => {
@@ -124,6 +129,16 @@ describe("VS Code command integration", () => {
     const config = JSON.parse(readFileSync(join(h.globalStorage, "metabasic-tools.json"), "utf8"));
     expect(config.targets.c64.tools.find((tool: { name: string }) => tool.name === "petcat").path).toBe(petcat);
     expect(config.targets.vic20.tools.find((tool: { name: string }) => tool.name === "petcat").path).toBe(petcat);
+  });
+
+  it("saves the settings created by guided AppleWin setup", async () => {
+    const h = harness();
+    rmSync(join(h.project, "metabasic-tools.json"));
+    h.selectMany("apple2: emulator"); h.choosePaths(join(h.project, "AppleWin.exe")); h.prepareApple();
+    await h.handlers["metabasic.configureTools"]();
+    const config = JSON.parse(readFileSync(join(h.globalStorage, "metabasic-tools.json"), "utf8"));
+    expect(config.targetConfigurations.apple2.emulator.path).toBe(join(h.project, "AppleWin.exe"));
+    expect(config.targetConfigurations.apple2.emulator.acceptedConfig).toBe(join(h.globalStorage, "applewin", "setup", "applewin.ini"));
   });
 
   it("updates only selected paths and cancels without writing", async () => {

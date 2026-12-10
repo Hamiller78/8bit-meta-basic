@@ -1,11 +1,14 @@
 ﻿import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { readdir } from "node:fs/promises";
+import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const { renderToolSetup } = require("../vscode-extension/tool-setup-view.js") as { renderToolSetup: (choices: unknown[], configuration: object, configPath: string) => string };
+const { prepareAppleWin } = require("../vscode-extension/applewin-setup.js") as { prepareAppleWin: (executable: string, root: string, spawn: (executable: string, args: string[], options: { windowsHide: boolean }) => EventEmitter) => Promise<string> };
 const { setupChoices, loadSetup, saveSetup } = require("../vscode-extension/tool-setup.js") as {
   setupChoices: (configuration: object, projectRoot: string) => Array<{ label: string; kind: string; description: string; dialogTitle?: string; apply(value: string): void }>;
   loadSetup: (configPath: string, templatePath: string) => Promise<{ configuration: unknown; original: string | undefined }>;
@@ -65,6 +68,16 @@ describe("extension tool setup", () => {
     expect(config.targetConfigurations.apple2.emulator.dosDisk).toBe("system.dsk");
   });
 
+  it("offers guided AppleWin setup without asking for an INI file", () => {
+    const config = { targetConfigurations: { apple2: { compilerTarget: "apple2", emulator: { type: "applewin", path: "", acceptedConfig: "" } } } };
+    const choices = setupChoices(config, resolve("project"));
+    const html = renderToolSetup(choices, config, "tools.json");
+    expect(html).toContain("AppleWin first-time setup");
+    expect(html).toContain("Set up AppleWin…");
+    expect(html).toContain("review its license");
+    expect(html).not.toContain("accepted AppleWin configuration");
+  });
+
   it("groups computer entries and escapes paths in the overview", () => {
     const config = { targets: { spectrum: { tools: [{ name: "bas2tap", path: '<bad "path">' }] } }, targetConfigurations: { spectrum48: { compilerTarget: "spectrum", computer: { model: "48K" }, emulator: { type: "fuse", path: "" } } } };
     const html = renderToolSetup(setupChoices(config, resolve("project")), config, 'config "<unsafe>"');
@@ -73,6 +86,29 @@ describe("extension tool setup", () => {
     expect(html).toContain("&lt;bad &quot;path&quot;&gt;");
     expect(html).toContain("config &quot;&lt;unsafe&gt;&quot;");
     expect(html).toContain("Content-Security-Policy");
+  });
+
+  it("keeps AppleWin's own first-run settings after it closes normally", async () => {
+    const root = await mkdtemp(join(tmpdir(), "metabasic-applewin-setup-"));
+    try {
+      const executable = join(root, "AppleWin.exe"); await writeFile(executable, "emulator");
+      const config = await prepareAppleWin(executable, root, (_exe, args, options) => {
+        expect(options.windowsHide).toBe(false);
+        const child = new EventEmitter();
+        queueMicrotask(async () => { await writeFile(args[1], "[Configuration]\nVersion=1.32.1.0\n"); child.emit("close", 0); });
+        return child;
+      });
+      expect(await readFile(config, "utf8")).toContain("Version=1.32.1.0");
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it("does not claim setup succeeded when AppleWin did not save its version", async () => {
+    const root = await mkdtemp(join(tmpdir(), "metabasic-applewin-setup-"));
+    try {
+      const executable = join(root, "AppleWin.exe"); await writeFile(executable, "emulator");
+      await expect(prepareAppleWin(executable, root, () => { const child = new EventEmitter(); queueMicrotask(() => child.emit("close", 0)); return child; })).rejects.toThrow("did not save its first-time setup");
+      expect(await readdir(join(root, "applewin"))).toEqual([]);
+    } finally { await rm(root, { recursive: true, force: true }); }
   });
 
   it("does not overwrite a file created or changed during setup", async () => {

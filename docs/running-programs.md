@@ -38,6 +38,12 @@ an existing `HELLO` program (`dosDisk`), AppleCommander JAR (`appleCommander`),
 and the accepted AppleWin INI (`acceptedConfig`). Optionally set `javaPath` to a
 Java executable; otherwise `java` on PATH is used.
 
+In the VS Code extension, choose **Set up AppleWin…** after selecting the emulator.
+AppleWin opens with separate settings; review its license and close it,
+then save the overview. The extension keeps the resulting INI and fills in
+`acceptedConfig`. Existing configured INI files remain usable. Standalone CLI
+configuration still requires the `acceptedConfig` path explicitly.
+
 Keep the configured JAR, accepted INI, and source disk outside `build/` so that
 clearing generated output does not remove them. The ignored `local-tools/`
 directory is available for machine-local tools and configuration. Then launch, for example:

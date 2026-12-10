@@ -66,8 +66,8 @@ The Amstrad CPC target builds a `.dsk` image and can launch a configured Caprice
 installation. CPC device and language limitations are described in [targets](https://github.com/Hamiller78/8bit-meta-basic/blob/main/docs/targets.md#amstrad-cpc).
 
 The experimental Apple II target can build and launch ordinary programs in
-AppleWin when its DOS disk, AppleCommander, emulator and accepted configuration
-are supplied as described in the [running guide](https://github.com/Hamiller78/8bit-meta-basic/blob/main/docs/running-programs.md#apple-ii--applewin).
+AppleWin when its DOS disk, AppleCommander, and emulator are supplied as described
+in the [running guide](https://github.com/Hamiller78/8bit-meta-basic/blob/main/docs/running-programs.md#apple-ii--applewin).
 `MetaBASIC: Launch Tests` captures AppleWin test results through the emulated printer.
 For setup, select a DOS 3.3 system disk containing a `HELLO` program, such as
 `DOS 3.3 System Master - 680-0210-A.dsk`; a blank disk cannot boot the program.
@@ -111,6 +111,9 @@ path or use its Browse button, then select Save; Cancel closes the overview with
 changing the configuration. Saving without paths creates the unconfigured template.
 The C64 and VIC-20 normally share a single petcat selection; configurations with
 different petcat paths retain separate selections.
+For Apple II, select the AppleWin executable and choose **Set up AppleWin…**.
+Review AppleWin's license, close AppleWin, then select Save. The extension
+keeps its own setup file; repeat this step after updating AppleWin if needed.
 Rerun the command to update paths without replacing other settings. Cancelling a
 location picker leaves that entry unchanged; save any unsaved JSON editor changes
 before running setup.
