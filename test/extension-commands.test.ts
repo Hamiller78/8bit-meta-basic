@@ -13,6 +13,7 @@ afterEach(() => { for (const dir of temporary.splice(0)) rmSync(dir, { recursive
 function harness(settings: Record<string, unknown> = {}) {
   const project = mkdtempSync(join(tmpdir(), "metabasic-editor-"));
   temporary.push(project);
+  const globalStorage = join(project, "profile-storage");
   mkdirSync(join(project, "source"));
   writeFileSync(join(project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: {
     spectrum128: { compilerTarget: "spectrum", emulator: { type: "fuse", path: "fuse" } },
@@ -36,6 +37,34 @@ function harness(settings: Record<string, unknown> = {}) {
     window: {
       activeTextEditor: undefined,
       createOutputChannel: () => output,
+      createWebviewPanel: () => {
+        let disposed: () => void = () => {};
+        const selectedPaths: Array<{ index: number; value: string }> = [];
+        const panel = {
+          webview: {
+            html: "",
+            postMessage: async (message: { index: number; value: string }) => { selectedPaths.push({ index: message.index, value: message.value }); return true; },
+            onDidReceiveMessage: (callback: (message: unknown) => Promise<void>) => {
+              queueMicrotask(async () => {
+                const rows = [...panel.webview.html.matchAll(/data-label="([^"]+)"[\s\S]*?data-index="(\d+)"/gu)];
+                for (const label of selectedMany) {
+                  const row = rows.find((item) => item[1] === label);
+                  if (row) {
+                    const count = selectedPaths.length;
+                    await callback({ command: "browse", index: Number(row[2]) });
+                    if (selectedPaths.length === count) { panel.dispose(); return; }
+                  }
+                }
+                await callback({ command: "save", edits: selectedPaths });
+              });
+              return { dispose() {} };
+            }
+          },
+          onDidDispose: (callback: () => void) => { disposed = callback; return { dispose() {} }; },
+          dispose: () => disposed()
+        };
+        return panel;
+      },
       showQuickPick: async (choices: Array<{ value?: string; label?: string }>, options?: { canPickMany?: boolean }) => options?.canPickMany ? choices.filter((item) => selectedMany.includes(item.label ?? "")) : choices.find((item) => item.value === selected || item.label === selected),
       showOpenDialog: async () => dialogResults.length ? ((value) => value === undefined ? undefined : [{ fsPath: value }])(dialogResults.shift()) : [{ fsPath: project }],
       showInputBox: async () => input,
@@ -50,7 +79,8 @@ function harness(settings: Record<string, unknown> = {}) {
       getWorkspaceFolder: () => undefined,
       getConfiguration: () => ({ get: (name: string, fallback: unknown) => name === "toolRoot" ? root : settings[name] ?? fallback })
     },
-    commands: { registerCommand: (id: string, handler: () => Promise<void>) => { handlers[id] = handler; return { dispose() {} }; } }
+    commands: { registerCommand: (id: string, handler: () => Promise<void>) => { handlers[id] = handler; return { dispose() {} }; } },
+    ViewColumn: { Active: 1 }
   };
   const cp = { spawn: (_command: string, args: string[], options: { env: Record<string, string> }) => {
     calls.push(args);
@@ -64,11 +94,11 @@ function harness(settings: Record<string, unknown> = {}) {
   const extensionPath = resolve("vscode-extension");
   const source = readFileSync(join(extensionPath, "extension.js"), "utf8");
   runInNewContext(source, {
-    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : realRequire(id),
+    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : id === "./tool-setup-view" ? realRequire(resolve("vscode-extension/tool-setup-view.js")) : realRequire(id),
     module: extension, exports: extension.exports, process, console, __dirname: extensionPath
   }, { filename: join(extensionPath, "extension.js") });
-  extension.exports.activate({ extensionPath, subscriptions: [] });
-  return { project, calls, environments, handlers, messages, vscode, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; } };
+  extension.exports.activate({ extensionPath, globalStorageUri: { fsPath: globalStorage }, subscriptions: [] });
+  return { project, globalStorage, calls, environments, handlers, messages, vscode, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; } };
 }
 
 describe("VS Code command integration", () => {
@@ -78,11 +108,22 @@ describe("VS Code command integration", () => {
     const emulator = join(h.project, "fuse.exe");
     h.selectMany("spectrum48: emulator"); h.choosePaths(emulator);
     await h.handlers["metabasic.configureTools"]();
-    const config = JSON.parse(readFileSync(join(h.project, "metabasic-tools.json"), "utf8"));
+    const config = JSON.parse(readFileSync(join(h.globalStorage, "metabasic-tools.json"), "utf8"));
     expect(config.targetConfigurations.spectrum48.emulator.path).toBe(emulator);
     expect(config.targetConfigurations.agon.emulator.path).toBe("");
     expect(config.targetConfigurations.agon.emulator.sdcardPath).toBe("");
     expect(h.messages.at(-1)).toContain("created");
+  });
+
+  it("configures petcat for both Commodore targets with one selection", async () => {
+    const h = harness();
+    rmSync(join(h.project, "metabasic-tools.json"));
+    const petcat = join(h.project, "petcat.exe");
+    h.selectMany("C64 and VIC-20: petcat"); h.choosePaths(petcat);
+    await h.handlers["metabasic.configureTools"]();
+    const config = JSON.parse(readFileSync(join(h.globalStorage, "metabasic-tools.json"), "utf8"));
+    expect(config.targets.c64.tools.find((tool: { name: string }) => tool.name === "petcat").path).toBe(petcat);
+    expect(config.targets.vic20.tools.find((tool: { name: string }) => tool.name === "petcat").path).toBe(petcat);
   });
 
   it("updates only selected paths and cancels without writing", async () => {
@@ -207,6 +248,28 @@ describe("VS Code command integration", () => {
     const h = harness(); rmSync(join(h.project, "metabasic-tools.json"));
     await h.handlers["metabasic.buildProject"]();
     const args = h.calls[0];
-    expect(args[args.indexOf("--config") + 1]).toBe(join(h.project, "metabasic-tools.json"));
+    expect(args[args.indexOf("--config") + 1]).toBe(join(h.globalStorage, "metabasic-tools.json"));
+  });
+
+  it("reuses profile-wide tools for projects without a local override", async () => {
+    const h = harness();
+    rmSync(join(h.project, "metabasic-tools.json"));
+    h.selectMany("spectrum48: emulator"); h.choosePaths(join(h.project, "fuse.exe"));
+    await h.handlers["metabasic.configureTools"]();
+    await h.handlers["metabasic.buildProject"]();
+    const config = join(h.globalStorage, "metabasic-tools.json");
+    expect(h.calls[0][h.calls[0].indexOf("--config") + 1]).toBe(config);
+    const second = join(h.project, "another-project"); mkdirSync(second);
+    h.vscode.workspace.workspaceFolders = [{ name: "another-project", uri: { fsPath: second } }];
+    await h.handlers["metabasic.buildProject"]();
+    expect(h.calls[1][h.calls[1].indexOf("--config") + 1]).toBe(config);
+  });
+
+  it("configures profile-wide tools without an open project", async () => {
+    const h = harness();
+    h.vscode.workspace.workspaceFolders = [];
+    h.selectMany("spectrum48: emulator"); h.choosePaths(join(h.project, "fuse.exe"));
+    await h.handlers["metabasic.configureTools"]();
+    expect(JSON.parse(readFileSync(join(h.globalStorage, "metabasic-tools.json"), "utf8")).targetConfigurations.spectrum48.emulator.path).toBe(join(h.project, "fuse.exe"));
   });
 });

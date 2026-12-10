@@ -5,6 +5,7 @@ const vscode = require("vscode");
 const { createMetaBasicDiagnostics } = require("./diagnostics");
 const { listExamples, copyExample, projectNameError } = require("./examples");
 const { setupChoices, loadSetup, saveSetup } = require("./tool-setup");
+const { renderToolSetup } = require("./tool-setup-view");
 
 const output = vscode.window.createOutputChannel("MetaBASIC");
 const diagnostics = createMetaBasicDiagnostics(output);
@@ -41,37 +42,50 @@ function deactivate() {}
 
 async function configureTools(context) {
   const folder = pickWorkspaceFolder();
-  if (!folder) { vscode.window.showErrorMessage("Open a MetaBASIC project folder before configuring tools."); return; }
-  const projectPath = folder.uri.fsPath;
-  const config = vscode.workspace.getConfiguration("metabasic", folder.uri);
-  const configPath = resolveToolConfig(projectPath, config) ?? path.join(projectPath, "metabasic-tools.json");
+  const projectPath = folder?.uri.fsPath;
+  const config = vscode.workspace.getConfiguration("metabasic", folder?.uri);
   try {
+    const configPath = resolveToolConfig(projectPath, config, context) ?? sharedToolConfigPath(context);
     const normalize = (value) => process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value);
     const hasUnsavedChanges = () => (vscode.workspace.textDocuments ?? []).some((document) => document.isDirty && normalize(document.uri.fsPath) === normalize(configPath));
     if (hasUnsavedChanges()) throw new Error(`Save the open changes to ${configPath} before running tool setup.`);
     const template = path.join(resolveToolRoot(context), "scripts", "tools.example.json");
     const { configuration, original } = await loadSetup(configPath, template);
-    const choices = setupChoices(configuration, projectPath);
-    const selected = await vscode.window.showQuickPick(choices, {
-      canPickMany: true,
-      placeHolder: original === undefined ? "Select locations to configure, or accept none to create the template" : "Select locations to update, or accept none to review the configuration"
-    });
-    if (!selected) return;
-    for (const choice of selected) {
-      const selectedPath = await vscode.window.showOpenDialog({
-        canSelectFiles: choice.kind === "file", canSelectFolders: choice.kind === "folder", canSelectMany: false,
-        openLabel: "Select", title: choice.label
+    const choices = setupChoices(configuration, projectPath ?? path.dirname(configPath));
+    const panel = vscode.window.createWebviewPanel("metabasic.configureTools", "MetaBASIC: Configure Tools", vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true });
+    panel.webview.html = renderToolSetup(choices, configuration, configPath);
+    await new Promise((resolve) => {
+      let saving = false;
+      panel.onDidDispose(resolve);
+      panel.webview.onDidReceiveMessage(async (message) => {
+        if (message?.command === "cancel") { panel.dispose(); return; }
+        if (message?.command === "browse" && Number.isInteger(message.index) && choices[message.index]) {
+          const choice = choices[message.index];
+          const selected = await vscode.window.showOpenDialog({
+            canSelectFiles: choice.kind === "file", canSelectFolders: choice.kind === "folder", canSelectMany: false,
+            openLabel: "Select", title: choice.dialogTitle ?? choice.label
+          });
+          if (selected?.length) await panel.webview.postMessage({ command: "selected", index: message.index, value: selected[0].fsPath });
+          return;
+        }
+        if (message?.command !== "save" || saving || !Array.isArray(message.edits)) return;
+        if (message.edits.some((edit) => !Number.isInteger(edit.index) || !choices[edit.index] || typeof edit.value !== "string")) return;
+        saving = true;
+        try {
+          if (hasUnsavedChanges()) throw new Error(`Save the open changes to ${configPath} before running tool setup.`);
+          for (const edit of message.edits) choices[edit.index].apply(edit.value);
+          if (original === undefined || message.edits.length > 0) {
+            if (configPath === sharedToolConfigPath(context)) await fs.promises.mkdir(path.dirname(configPath), { recursive: true });
+            await saveSetup(configPath, configuration, original);
+          }
+          vscode.window.showInformationMessage(`MetaBASIC tool configuration ${original === undefined ? "created" : message.edits.length ? "updated" : "unchanged"}: ${configPath}`);
+          panel.dispose();
+        } catch (error) {
+          vscode.window.showErrorMessage(`Could not configure MetaBASIC tools: ${error.message}`);
+          saving = false;
+        }
       });
-      if (!selectedPath?.length) { vscode.window.showInformationMessage("Tool setup cancelled; no changes were saved."); return; }
-      choice.apply(selectedPath[0].fsPath);
-    }
-    if (original === undefined || selected.length > 0) {
-      if (hasUnsavedChanges()) throw new Error(`Save the open changes to ${configPath} before running tool setup.`);
-      await saveSetup(configPath, configuration, original);
-    }
-    const document = await vscode.workspace.openTextDocument(configPath);
-    await vscode.window.showTextDocument(document, { preview: false });
-    vscode.window.showInformationMessage(`MetaBASIC tool configuration ${original === undefined ? "created" : selected.length ? "updated" : "opened"}: ${configPath}`);
+    });
   } catch (error) {
     vscode.window.showErrorMessage(`Could not configure MetaBASIC tools: ${error.message}`);
   }
@@ -166,7 +180,7 @@ async function launchTarget(context) {
   const config = vscode.workspace.getConfiguration("metabasic", workspaceFolder.uri);
   let choices;
   try {
-    choices = configuredComputers(workspaceFolder.uri.fsPath, config);
+    choices = configuredComputers(workspaceFolder.uri.fsPath, config, context);
   } catch (error) {
     vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
     return;
@@ -176,8 +190,8 @@ async function launchTarget(context) {
   await runProjectCommand(context, { action: `Launch ${target.label}`, script: "scripts/launch-target.mjs", launch: true, target: target.value, emulatorType: target.emulatorType, workspaceFolder });
 }
 
-function configuredComputers(projectPath, config) {
-  const configPath = resolveToolConfig(projectPath, config) ?? path.join(projectPath, "metabasic-tools.json");
+function configuredComputers(projectPath, config, context) {
+  const configPath = resolveToolConfig(projectPath, config, context) ?? sharedToolConfigPath(context);
   let tools;
   try {
     tools = JSON.parse(fs.readFileSync(configPath, "utf8"));
@@ -214,7 +228,7 @@ async function runProjectCommand(context, options) {
   const profile = config.get("profile", "debug");
   let invocation;
   try {
-    invocation = toolInvocation(options, workspaceFolder.uri.fsPath, config, profile, toolRoot);
+    invocation = toolInvocation(options, workspaceFolder.uri.fsPath, config, profile, toolRoot, context);
   } catch (error) {
     vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
     return;
@@ -246,7 +260,7 @@ async function runProjectCommand(context, options) {
   }
 }
 
-function toolInvocation(options, projectPath, config, profile, toolRoot) {
+function toolInvocation(options, projectPath, config, profile, toolRoot, context) {
   const script = options.script;
   const args = [path.join(toolRoot, script)];
   if (options.target) {
@@ -254,8 +268,8 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
   }
   args.push("--project", projectPath, "--profile", profile, "--out-dir", path.join(projectPath, "build"));
   args.push("--skip-build");
-  const toolConfig = resolveToolConfig(projectPath, config);
-  args.push("--config", toolConfig ?? path.join(projectPath, "metabasic-tools.json"));
+  const toolConfig = resolveToolConfig(projectPath, config, context);
+  args.push("--config", toolConfig ?? sharedToolConfigPath(context));
 
   if (options.testMode) {
     args.push("--run-tests");
@@ -271,7 +285,7 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
   if (options.launch && (script === "scripts/launch-all-targets.mjs" || options.testResults)) {
     const selection = config.get("atariEmulator", "all");
     if (selection !== "all") {
-      const computers = configuredComputers(projectPath, config);
+      const computers = configuredComputers(projectPath, config, context);
       const atari = computers.filter((computer) => computer.emulatorType === "altirra" || computer.emulatorType === "atari800");
       const selectedAtari = selection === "auto" ? (atari.find((computer) => computer.emulatorType === "altirra") ?? atari.find((computer) => computer.emulatorType === "atari800")) : undefined;
       const selected = computers.filter((computer) => !atari.includes(computer) || (selection === "auto" ? computer === selectedAtari : computer.emulatorType === selection));
@@ -290,22 +304,30 @@ function toolInvocation(options, projectPath, config, profile, toolRoot) {
     args.push("--no-tools");
   }
 
-  return { command: process.execPath, args, env: { ELECTRON_RUN_AS_NODE: "1", METABASIC_CONFIG_ROOT: projectPath }, toolConfig: toolConfig ?? (options.launch || options.forceExternalTools ? path.join(projectPath, "metabasic-tools.json") : undefined) };
+  return { command: process.execPath, args, env: { ELECTRON_RUN_AS_NODE: "1", METABASIC_CONFIG_ROOT: projectPath }, toolConfig: toolConfig ?? (options.launch || options.forceExternalTools ? sharedToolConfigPath(context) : undefined) };
 }
 
-function resolveToolConfig(projectPath, config) {
+function sharedToolConfigPath(context) {
+  return path.join(context.globalStorageUri.fsPath, "metabasic-tools.json");
+}
+
+function resolveToolConfig(projectPath, config, context) {
   const configured = config.get("toolConfig", "").trim();
   if (configured.length > 0) {
-    return path.isAbsolute(configured) ? configured : path.join(projectPath, configured);
+    if (path.isAbsolute(configured)) return configured;
+    if (!projectPath) throw new Error("Open a project to use a relative metabasic.toolConfig path.");
+    return path.join(projectPath, configured);
   }
 
-  const projectConfig = path.join(projectPath, "metabasic-tools.json");
-  if (fs.existsSync(projectConfig)) {
+  const projectConfig = projectPath && path.join(projectPath, "metabasic-tools.json");
+  if (projectConfig && fs.existsSync(projectConfig)) {
     return projectConfig;
   }
 
-  const legacyProjectConfig = path.join(projectPath, "tools.local.json");
-  return fs.existsSync(legacyProjectConfig) ? legacyProjectConfig : undefined;
+  const legacyProjectConfig = projectPath && path.join(projectPath, "tools.local.json");
+  if (legacyProjectConfig && fs.existsSync(legacyProjectConfig)) return legacyProjectConfig;
+  const shared = sharedToolConfigPath(context);
+  return fs.existsSync(shared) ? shared : undefined;
 }
 
 function pickWorkspaceFolder() {

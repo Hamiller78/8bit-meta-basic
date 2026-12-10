@@ -69,6 +69,9 @@ The experimental Apple II target can build and launch ordinary programs in
 AppleWin when its DOS disk, AppleCommander, emulator and accepted configuration
 are supplied as described in the [running guide](https://github.com/Hamiller78/8bit-meta-basic/blob/main/docs/running-programs.md#apple-ii--applewin).
 `MetaBASIC: Launch Tests` captures AppleWin test results through the emulated printer.
+For setup, select a DOS 3.3 system disk containing a `HELLO` program, such as
+`DOS 3.3 System Master - 680-0210-A.dsk`; a blank disk cannot boot the program.
+The launcher copies the selected disk before modifying it.
 
 Build artifacts are written below the open project folder, for example:
 
@@ -101,18 +104,24 @@ Packaged `.vsix` builds use the bundled compiler tools by default. If you want t
 }
 ```
 
-Run **MetaBASIC: Configure Tools...** with a project open. Select the packaging
-tools, emulators, and required support files or folders you want to locate; the
-command asks for each selected location. Accepting an empty selection creates the
-unconfigured template. The resulting `metabasic-tools.json` opens for review.
-Rerun the command to update selected paths without replacing other settings.
-Cancelling a location picker saves no changes; save any unsaved editor changes
+Run **MetaBASIC: Configure Tools...** to set up tools once for your VS Code profile.
+You can run it without a project open. The overview groups the packaging tools,
+emulators, and support files by target and explains what each is used for. Type a
+path or use its Browse button, then select Save; Cancel closes the overview without
+changing the configuration. Saving without paths creates the unconfigured template.
+The C64 and VIC-20 normally share a single petcat selection; configurations with
+different petcat paths retain separate selections.
+Rerun the command to update paths without replacing other settings. Cancelling a
+location picker leaves that entry unchanged; save any unsaved JSON editor changes
 before running setup.
 
-By default the file lives in the project folder. `metabasic.toolConfig` can point
-to another JSON file, including an absolute user-level path shared by projects.
-If no explicit setting or project file exists, an existing project-local
-`tools.local.json` is used as a compatibility fallback. These files can contain
+By default the configuration is stored in the extension's VS Code profile storage
+and shared by projects. An explicit `metabasic.toolConfig` takes precedence; it can
+point to a project-relative or absolute JSON path. Existing project-local
+`metabasic-tools.json` and then `tools.local.json` files also take precedence over
+the shared configuration for compatibility. Configure Tools edits whichever of
+these configurations applies to the open project. Open a project without an override,
+or close the project, to edit the shared configuration. These files can contain
 machine-specific paths; keep them out of source control when appropriate.
 
 The bundled template contains configuration only: setup does not install or
@@ -129,12 +138,12 @@ against the selected project folder. Absolute paths remain unchanged. The Agon
 standalone CLI continues to resolve relative paths against its working directory.
 Literal paths in tool or emulator argument arrays are passed through unchanged.
 
-When no tool configuration is found, launch commands report the project-local path they expected, for example `<workspace-folder>/metabasic-tools.json`.
+When no tool configuration is found, launch commands report the shared path they expected. Run **MetaBASIC: Configure Tools...** to create it.
 
 ## Settings
 
 - `metabasic.toolRoot`: optional path to a MetaBASIC tool checkout for extension development. Leave empty to use bundled tools.
-- `metabasic.toolConfig`: optional converter/emulator configuration JSON path. Relative paths are resolved from the open project folder. If empty, `metabasic-tools.json` in the project folder is used when present.
+- `metabasic.toolConfig`: optional converter/emulator configuration JSON override. Relative paths are resolved from the open project folder. Existing project-local configuration takes precedence over shared profile configuration.
 - `metabasic.profile`: `debug`, `balanced`, or `release`.
 - `metabasic.runExternalTools`: compatibility setting; use the explicit Deploy commands to run external packaging tools.
 - `metabasic.restartEmulators`: whether launch commands request an emulator restart. KC 85 uses isolated JKCEMU sessions and does not support this option.

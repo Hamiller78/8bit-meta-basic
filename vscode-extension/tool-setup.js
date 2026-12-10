@@ -3,10 +3,23 @@ const path = require("node:path");
 
 function setupChoices(configuration, projectRoot) {
   const choices = [];
-  const add = (label, object, field, kind, description, onSelect) => {
-    const current = typeof object[field] === "string" && object[field] ? object[field] : "Not set";
-    choices.push({ label, description: `${description} · ${current}`, kind, apply(value) { if (onSelect) onSelect(value); else object[field] = value; } });
+  const add = (label, object, field, kind, description, onSelect, dialogTitle) => {
+    const value = typeof object[field] === "string" ? object[field] : "";
+    choices.push({ label, description, value, kind, dialogTitle, apply(value) { if (onSelect) onSelect(value); else object[field] = value; } });
   };
+  const petcatFor = (target) => Array.isArray(target?.tools)
+    ? target.tools.find((tool) => tool?.name === "petcat")
+    : target?.petcat;
+  const c64Petcat = petcatFor(configuration.targets?.c64);
+  const vic20Petcat = petcatFor(configuration.targets?.vic20);
+  const sharedPetcat = c64Petcat && vic20Petcat &&
+    (!c64Petcat.path || !vic20Petcat.path || c64Petcat.path === vic20Petcat.path);
+  if (sharedPetcat) {
+    add("C64 and VIC-20: petcat", c64Petcat.path ? c64Petcat : vic20Petcat, "path", "file", "Converts BASIC to a program file for both computers.", (value) => {
+      c64Petcat.path = value;
+      vic20Petcat.path = value;
+    });
+  }
   for (const [targetName, target] of Object.entries(configuration.targets ?? {})) {
     if (!target || typeof target !== "object") continue;
     const tools = Array.isArray(target.tools) ? target.tools : Object.entries(target).filter(([, value]) => value && typeof value === "object" && typeof value.path === "string").map(([name, value]) => ({ name, ...value }));
@@ -14,26 +27,28 @@ function setupChoices(configuration, projectRoot) {
       if (!tool || typeof tool !== "object" || !tool.name) continue;
       // Legacy object-form tools need to update the original configuration object.
       const targetTool = Array.isArray(target.tools) ? tool : target[tool.name];
-      add(`${targetName}: ${tool.name}`, targetTool, "path", "file", "Packaging tool");
+      if (sharedPetcat && (targetTool === c64Petcat || targetTool === vic20Petcat)) continue;
+      const purposes = { bas2tap: "Converts Spectrum BASIC to a tape file for the emulator.", petcat: "Converts BASIC to a Commodore program file.", basicParser: "Tokenizes Atari BASIC for loading in an emulator.", dir2atr: "Creates Atari disk images for deployment." };
+      add(`${targetName}: ${tool.name}`, targetTool, "path", "file", purposes[tool.name] ?? "Packages compiled BASIC for this target.");
     }
   }
   for (const [name, configurationTarget] of Object.entries(configuration.targetConfigurations ?? {})) {
     const emulator = configurationTarget?.emulator;
     if (!emulator || typeof emulator !== "object" || !emulator.type) continue;
-    add(`${name}: emulator`, emulator, "path", "file", emulator.name ?? emulator.type);
+    add(`${name}: emulator`, emulator, "path", "file", `Runs programs and tests in ${emulator.name ?? emulator.type}.`);
     if (emulator.type === "fab-agon") {
-      add(`${name}: SD card folder`, emulator, "sdcardPath", "folder", "Required for Fab Agon");
-      add(`${name}: working folder`, emulator, "workingDirectory", "folder", "Optional Fab Agon working directory");
+      add(`${name}: SD card folder`, emulator, "sdcardPath", "folder", "Virtual SD card used to load programs and capture test results.");
+      add(`${name}: working folder`, emulator, "workingDirectory", "folder", "Optional working folder for Fab Agon.");
     }
     if (emulator.type === "applewin") {
-      add(`${name}: DOS system disk`, emulator, "dosDisk", "file", "Required for AppleWin");
-      add(`${name}: AppleCommander JAR`, emulator, "appleCommander", "file", "Required for AppleWin");
-      add(`${name}: accepted AppleWin configuration`, emulator, "acceptedConfig", "file", "Required for AppleWin");
+      add(`${name}: DOS system disk`, emulator, "dosDisk", "file", "DOS 3.3 system disk with HELLO; not a blank disk", undefined, "Select an Apple DOS 3.3 system disk containing HELLO (not a blank disk)");
+      add(`${name}: AppleCommander JAR`, emulator, "appleCommander", "file", "Java tool that puts the compiled program on a copy of the Apple II disk.");
+      add(`${name}: accepted AppleWin configuration`, emulator, "acceptedConfig", "file", "AppleWin settings file recording acceptance of the installed version's license.");
     }
-    if (emulator.type === "applewin" || emulator.type === "jkcemu") add(`${name}: Java executable`, emulator, "javaPath", "file", "Optional when Java is on PATH");
-    if (emulator.type === "caprice32") add(`${name}: Caprice32 configuration`, emulator, "configPath", "file", "Optional when installed beside the emulator");
+    if (emulator.type === "applewin" || emulator.type === "jkcemu") add(`${name}: Java executable`, emulator, "javaPath", "file", "Runs the Java tool; leave empty when Java is on PATH.");
+    if (emulator.type === "caprice32") add(`${name}: Caprice32 configuration`, emulator, "configPath", "file", "Optional settings file; defaults to the one beside the emulator.");
     if (emulator.type === "altirra" || emulator.type === "atari800") {
-      add(`${name}: shared-drive folder`, emulator, "sharedDrivePath", "folder", "Atari test capture folder", (value) => {
+      add(`${name}: shared-drive folder`, emulator, "sharedDrivePath", "folder", "Host folder used to capture Atari test output; Altirra also needs its H: device configured.", (value) => {
         const previous = emulator.sharedDrivePath;
         const output = emulator.sharedDriveOutputPath;
         const followsDrive = typeof previous === "string" && typeof output === "string" && path.resolve(projectRoot, output) === path.resolve(projectRoot, previous, "MCP.TXT");

@@ -296,8 +296,8 @@ Copy `scripts/tools.example.json` to the ignored `scripts/tools.local.json` and 
 machine-local executable paths. The [committed template](../scripts/tools.example.json)
 contains complete example configurations; the tables below define the fields.
 Its executable and machine-specific Agon directory fields start empty. In VS Code,
-**MetaBASIC: Configure Tools...** creates or updates the selected project's tool
-configuration and can prompt for installed tools and support files; see the
+**MetaBASIC: Configure Tools...** creates or updates shared VS Code profile tool
+configuration, unless a project or settings override applies, and can prompt for installed tools and support files; see the
 [extension README](../vscode-extension/README.md).
 
 | Section | Responsibility |

@@ -111,12 +111,12 @@
         "metabasic.toolRoot": {
           "type": "string",
           "default": "",
-          "description": "Optional path to a MetaBASIC tool checkout. Leave empty to use the tools bundled with the extension."
+          "description": "Optional path to a MetaBASIC tool checkout. Leave empty to use the bundled compiler and scripts. To configure separately installed emulators and packaging tools, run MetaBASIC: Configure Tools... from the Command Palette."
         },
         "metabasic.toolConfig": {
           "type": "string",
           "default": "",
-          "description": "Optional path to local converter/emulator configuration JSON. Relative paths are resolved from the open MetaBASIC project folder. If empty, metabasic-tools.json in the project folder is used when present."
+          "description": "Optional override for the converter and emulator configuration JSON. Relative paths resolve from the project folder. Otherwise, an existing project-local configuration takes precedence over the shared configuration created by MetaBASIC: Configure Tools...."
         },
         "metabasic.profile": {
           "type": "string",
