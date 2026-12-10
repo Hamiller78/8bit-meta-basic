@@ -8,6 +8,14 @@ import { decodeTestCapture, parseTestCapture } from "./test-capture.mjs";
 
 const EVENT_PREFIX = "METABASIC_TEST_LAUNCH ";
 
+export async function readAvailableCapture(path, read = readFile) {
+  try { return await read(path); }
+  catch (error) {
+    if (error.code === "ENOENT" || error.code === "EBUSY") return undefined;
+    throw error;
+  }
+}
+
 export function parseTestRunArgs(argv) {
   const options = { project: undefined, profile: "release", outDir: "build", config: "scripts/tools.local.json", timeout: 180, targets: [], testOutputDevice: undefined };
   const valued = { "--project": "project", "--profile": "profile", "--out-dir": "outDir", "--config": "config", "--timeout": "timeout", "--test-output-device": "testOutputDevice" };
@@ -91,14 +99,18 @@ async function runOne({ cwd, name, target, outputDir, options }, hooks) {
         if (expected === 0) { result = { status: "incomplete", reason: "No expected tests were found in the generated debug information." }; break; }
       }
       if (state.event?.capture) {
-        try { capture = await readFile(state.event.capture); result = parseTestCapture(decodeTestCapture(capture), expected); } catch (error) { if (error.code !== "ENOENT") throw error; }
+        const available = await readAvailableCapture(state.event.capture);
+        if (available) { capture = available; result = parseTestCapture(decodeTestCapture(capture), expected); }
         if (result && result.status !== "incomplete") {
           await (hooks.sleep ?? sleep)(500);
-          try { capture = await readFile(state.event.capture); result = parseTestCapture(decodeTestCapture(capture), expected); } catch (error) { if (error.code !== "ENOENT") throw error; }
-          if (result.status !== "incomplete") break;
+          const settled = await readAvailableCapture(state.event.capture);
+          if (settled) { capture = settled; result = parseTestCapture(decodeTestCapture(capture), expected); }
+          if (settled && result.status !== "incomplete") break;
         }
         if (state.event.error) {
-          try { const errorText = (await readFile(state.event.error, "utf8")).trim(); if (errorText) { result = { status: "incomplete", reason: `Native runtime error: ${errorText}` }; break; } } catch (error) { if (error.code !== "ENOENT") throw error; }
+          const errorCapture = await readAvailableCapture(state.event.error);
+          const errorText = errorCapture?.toString("utf8").trim();
+          if (errorText) { result = { status: "incomplete", reason: `Native runtime error: ${errorText}` }; break; }
         }
       }
       if (state.closed && (!state.event || state.event.managed || state.code)) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decodeTestCapture, parseTestCapture } from "../scripts/lib/test-capture.mjs";
+import { readAvailableCapture } from "../scripts/lib/run-project-tests.mjs";
 
 const summary = `META CONTROL PROGRAM (M.C.P.) RU\nN FINISHED\nTESTS: 1\nPASSED: 1\nFAILED: 0\nASSERTIONS: 1\nFAILURES: 0\nFREE MEMORY: 1234\n`;
 
@@ -23,5 +24,15 @@ describe("native test capture", () => {
   it("decodes Atari line separators", () => {
     const bytes = Buffer.from(summary.replaceAll("\n", "\x9b"), "latin1");
     expect(parseTestCapture(decodeTestCapture(bytes), 1).status).toBe("passed");
+  });
+
+  it("retries capture files that are missing or temporarily locked", async () => {
+    const locked = Object.assign(new Error("locked"), { code: "EBUSY" });
+    const missing = Object.assign(new Error("missing"), { code: "ENOENT" });
+    const denied = Object.assign(new Error("denied"), { code: "EACCES" });
+    await expect(readAvailableCapture("capture", async () => { throw locked; })).resolves.toBeUndefined();
+    await expect(readAvailableCapture("capture", async () => { throw missing; })).resolves.toBeUndefined();
+    await expect(readAvailableCapture("capture", async () => Buffer.from("ready"))).resolves.toEqual(Buffer.from("ready"));
+    await expect(readAvailableCapture("capture", async () => { throw denied; })).rejects.toThrow("denied");
   });
 });
