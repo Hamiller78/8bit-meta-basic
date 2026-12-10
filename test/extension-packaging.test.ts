@@ -5,6 +5,10 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("VS Code extension packaging", () => {
+  it("includes the repository license with the extension", async () => {
+    expect(await readFile(resolve("vscode-extension/LICENSE"), "utf8")).toBe(await readFile(resolve("LICENSE"), "utf8"));
+  });
+
   it("includes shared script modules without bundling local tool configuration", async () => {
     const root = await mkdtemp(join(tmpdir(), "mbas-extension-"));
     try {

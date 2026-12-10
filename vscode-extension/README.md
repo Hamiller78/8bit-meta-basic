@@ -63,11 +63,11 @@ computers, subject to the Atari selection setting. A launcher completing means i
 started the emulator; inspect the emulator or its capture to verify execution.
 
 The Amstrad CPC target builds a `.dsk` image and can launch a configured Caprice32
-installation. CPC device and language limitations are described in [targets](../docs/targets.md#amstrad-cpc).
+installation. CPC device and language limitations are described in [targets](https://github.com/Hamiller78/8bit-meta-basic/blob/main/docs/targets.md#amstrad-cpc).
 
 The experimental Apple II target can build and launch ordinary programs in
 AppleWin when its DOS disk, AppleCommander, emulator and accepted configuration
-are supplied as described in the [running guide](../docs/running-programs.md#apple-ii--applewin).
+are supplied as described in the [running guide](https://github.com/Hamiller78/8bit-meta-basic/blob/main/docs/running-programs.md#apple-ii--applewin).
 `MetaBASIC: Launch Tests` captures AppleWin test results through the emulated printer.
 
 Build artifacts are written below the open project folder, for example:
@@ -121,7 +121,7 @@ KC 85 tokenizers and CPC disk packaging do not require external packaging tools.
 Choose files compatible with the supplied command arguments and adjust the JSON
 for your installed versions and machine setup. In particular, Altirra's H: host
 device mapping must also be configured inside Altirra; see the
-[running guide](../docs/running-programs.md#atari-800xl-with-altirra).
+[running guide](https://github.com/Hamiller78/8bit-meta-basic/blob/main/docs/running-programs.md#atari-800xl-with-altirra).
 
 Within the extension, relative host paths in the tool configuration resolve
 against the selected project folder. Absolute paths remain unchanged. The Agon

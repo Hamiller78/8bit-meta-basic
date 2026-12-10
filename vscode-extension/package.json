@@ -5,6 +5,11 @@
   "version": "0.0.1",
   "publisher": "torben-kneesch",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Hamiller78/8bit-meta-basic.git",
+    "directory": "vscode-extension"
+  },
   "type": "commonjs",
   "engines": {
     "vscode": "^1.100.0"

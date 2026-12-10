@@ -273,6 +273,23 @@ operations and interpretation. `package.json` also defines `benchmark:byte-array
 The [branch-layout benchmark](../performance-tests/branch-layout/README.md) compares
 early and late control flow in generated listings.
 
+## VS Code extension package
+
+To prepare a local VSIX from the repository root:
+
+```text
+npm run prepare:vscode-extension
+cd vscode-extension
+npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out ../build/metabasic-test.vsix
+```
+
+Preparation rebuilds the compiler and replaces the generated `vscode-extension/tools/`
+directory. The VSIX contains the compiler, scripts, example projects, syntax
+grammar, configuration template, and license. It does not include machine-local
+tool configuration, emulators, ROMs, or external packaging tools. Installing the
+resulting VSIX locally does not publish it. See the [extension README](../vscode-extension/README.md)
+for the commands and setup available to its users.
+
 ## Local tool configuration
 
 Copy `scripts/tools.example.json` to the ignored `scripts/tools.local.json` and set
