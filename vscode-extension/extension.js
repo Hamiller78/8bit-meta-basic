@@ -4,7 +4,7 @@ const path = require("node:path");
 const vscode = require("vscode");
 const { createMetaBasicDiagnostics } = require("./diagnostics");
 const { listExamples, copyExample, projectNameError } = require("./examples");
-const { setupChoices, loadSetup, saveSetup } = require("./tool-setup");
+const { setupChoices, loadSetup, saveSetup, findAppleWinSystemDisk } = require("./tool-setup");
 const { renderToolSetup } = require("./tool-setup-view");
 const { prepareAppleWin } = require("./applewin-setup");
 
@@ -62,6 +62,17 @@ async function configureTools(context) {
       panel.onDidDispose(() => { alive = false; resolve(); });
       panel.webview.onDidReceiveMessage(async (message) => {
         if (message?.command === "cancel") { panel.dispose(); return; }
+        if (message?.command === "findAppleWinDisk" && Number.isInteger(message.index) && Number.isInteger(choices[message.index]?.appleWinDiskIndex) && typeof message.executable === "string" && message.executable.trim()) {
+          try {
+            const executable = message.executable.trim();
+            const resolved = path.isAbsolute(executable) ? executable : path.resolve(projectPath ?? path.dirname(configPath), executable);
+            const disk = await findAppleWinSystemDisk(resolved);
+            if (disk && alive) await panel.webview.postMessage({ command: "appleWinDiskFound", index: choices[message.index].appleWinDiskIndex, emulatorIndex: message.index, executable: message.executable, value: disk });
+          } catch (error) {
+            output.appendLine(`Could not check for the AppleWin system disk: ${error.message}`);
+          }
+          return;
+        }
         if (message?.command === "prepareAppleWin" && !preparing && Number.isInteger(message.index) && Number.isInteger(choices[message.index]?.appleWinEmulatorIndex) && typeof message.executable === "string") {
           const executable = message.executable.trim();
           if (!executable) { vscode.window.showErrorMessage("Select the AppleWin emulator above before starting its first-time setup."); return; }
@@ -169,14 +180,15 @@ async function newModule(context) {
 async function createFromExample(context) {
   let destination;
   try {
-    const examplesRoot = path.join(resolveToolRoot(context), "examples");
+    const toolRoot = resolveToolRoot(context);
+    const examplesRoot = path.join(toolRoot, "examples");
     const examples = await listExamples(examplesRoot);
     if (!examples.length) throw new Error(`No bundled examples were found at ${examplesRoot}.`);
     const example = await vscode.window.showQuickPick(examples, { placeHolder: "Select an example to copy into a new project" });
     if (!example) return;
     destination = await selectProjectDestination(example.label);
     if (!destination) return;
-    await copyExample(example, destination);
+    await copyExample(example, destination, toolRoot);
     await offerOpenProject(destination, `Created project from ${example.label} at ${destination}.`);
   } catch (error) {
     vscode.window.showErrorMessage(`Could not copy MetaBASIC example${destination ? ` to ${destination}` : ""}: ${error.message}`);

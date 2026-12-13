@@ -31,6 +31,7 @@ This page records external material used to understand target dialects, file for
 ### Disk-image tooling
 
 - AtariSIO tools by Hias: [Atari 8-bit software](https://www.horus.com/~hias/atari/). Includes `dir2atr` builds referenced by the Atari community workflow.
+- [WUDSN IDE Tools](https://github.com/wudsn/wudsn-ide-tools) includes prebuilt AtariSIO tools in `ATR/AtariSIO/tools`, including the Windows `dir2atr.exe` used in local testing.
 
 ## ZX Spectrum
 

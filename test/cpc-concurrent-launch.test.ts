@@ -15,7 +15,7 @@ vi.mock("../scripts/lib/build-target.mjs", () => ({
 }));
 vi.mock("../scripts/target-configurations.mjs", () => ({
   loadToolConfiguration: async () => ({}),
-  resolveTargetConfiguration: () => ({ emulator: { path: "cap32.exe", configPath: "cap32.cfg" } })
+  resolveTargetConfiguration: () => ({ emulator: { path: "cap32.exe" } })
 }));
 
 import { launchCpc } from "../scripts/lib/launch-cpc.mjs";

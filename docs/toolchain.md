@@ -200,6 +200,12 @@ npm run new:module -- --project examples/my-game --module scoring
 
 The project command creates `source/main.mbas`, `tests/main-tests.mbas`, and a simple `metabasic.json` with a 22-column minimum, suitable for the generated starter program on all standard targets. Raise the minimum if the program later needs a wider screen. The module command creates `source/scoring.mbas` and `tests/scoring-tests.mbas`; its generated test declares `uses "../source/scoring.mbas"`. Add `USES` declarations to other files that access the new module. When building from an explicit configuration, add the new source to its `files` list as well. Existing files are never overwritten.
 
+New projects also receive application-specific `AGENTS.md` instructions, a skill
+under `.agents/skills/metabasic-app/`, and reference documentation snapshots under
+`.metabasic/docs/`. The VS Code example-copy command supplies the same assets while
+preserving any existing example-specific files. Snapshots come from the tool
+installation creating the project and do not update automatically.
+
 ## Test build and capture options
 
 `--run-tests` works with source/config/project builds, directory builds, and
@@ -336,10 +342,9 @@ Tools under `targets.<target>.tools` run in array order:
 | `printerOutputPath`, `printerArgs` | Printer capture filename template and arguments. |
 | `rs232OutputPath`, `rs232Args`, `rs232CapturePort` | Serial capture filename/arguments and optional fixed VICE helper port; default port zero is dynamic. |
 | `sharedDriveSpec`, `sharedDrivePath`, `sharedDriveOutputPath`, `sharedDriveArgs` | Atari device specification, host directory, captured file, extra arguments. |
-| `workingDirectory`, `sdcardPath`, `basicBinary`, `cardProgramName` | Fab Agon working directory, card, interpreter path on the card (default `bin/bbcbasic24.bin`), staged program name (normalized to `.bbc`). |
-| `configPath` | Optional Caprice32 configuration template; defaults to `cap32.cfg` beside the executable. A run-specific copy is written under the build directory. |
+| `workingDirectory`, `sdcardPath`, `basicBinary`, `cardProgramName` | Fab Agon optional working directory (defaults to the executable folder), required card, interpreter path on the card (default `bin/bbcbasic24.bin`), staged program name (normalized to `.bbc`). |
 | `javaPath` | Optional Java executable for JKCEMU; defaults to `javaw` on PATH. Its `path` field specifies the JKCEMU JAR. |
-| `dosDisk`, `appleCommander`, `acceptedConfig`, `javaPath` | AppleWin: DOS 3.3 boot disk containing `HELLO`, AppleCommander JAR, accepted AppleWin INI, and optional Java executable (default `java`). The launcher copies the disk and INI state into a per-launch build directory. |
+| `dosDisk`, `appleCommander`, `acceptedConfig`, `javaPath` | AppleWin: DOS 3.3 boot disk containing `HELLO`, AppleCommander Windows executable or JAR, accepted AppleWin INI, and optional Java executable for the JAR (default `java`). The native executable does not need Java. The launcher copies the disk and INI state into a per-launch build directory. |
 
 For standalone scripts, configured relative host paths resolve against the working
 directory. VS Code extension commands resolve configured host path fields against

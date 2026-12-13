@@ -3,6 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { chmod, copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, resolve, join } from "node:path";
+import { runAppleCommander } from "./lib/applecommander.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -28,7 +29,7 @@ const absentFiles = args.flatMap((arg, index) => {
 const emptyFile = option("--empty-file", undefined);
 const timeoutMs = Number(option("--timeout", "120")) * 1000;
 if (!emulator || !diskTemplate || !appleCommander || !acceptedConfig || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-  throw new Error("Usage: node scripts/run-applewin-instruction-suite.mjs --emulator <exe> --disk <DOS 3.3 system disk> --applecommander <jar> --accepted-config <ini> [--model apple2ee|apple2p] [--project <directory>] [--module <name>] [--profile debug|balanced|release] [--test-screen-output] [--absent-file <name>] [--empty-file <name>] [--timeout seconds]");
+  throw new Error("Usage: node scripts/run-applewin-instruction-suite.mjs --emulator <exe> --disk <DOS 3.3 system disk> --applecommander <exe-or-jar> --accepted-config <ini> [--model apple2ee|apple2p] [--project <directory>] [--module <name>] [--profile debug|balanced|release] [--test-screen-output] [--absent-file <name>] [--empty-file <name>] [--timeout seconds]");
 }
 if (!["debug", "balanced", "release"].includes(profile)) throw new Error("Unknown AppleWin build profile.");
 if (!["apple2ee", "apple2p"].includes(model)) throw new Error("AppleWin model must be apple2ee or apple2p.");
@@ -62,10 +63,10 @@ for (const file of modules) {
     if (!expected) throw new Error("No tests found in module source.");
     await copyFile(resolve(diskTemplate), disk);
     await chmod(disk, 0o666);
-    run("java", ["-jar", resolve(appleCommander), "-u", disk, "HELLO"]);
-    run("java", ["-jar", resolve(appleCommander), "-d", disk, "HELLO"]);
-    run("java", ["-jar", resolve(appleCommander), "-bas", disk, "HELLO"], listing);
-    if (emptyFile) run("java", ["-jar", resolve(appleCommander), "-ptx", disk, emptyFile], "");
+    runAppleCommander(appleCommander, ["-u", disk, "HELLO"]);
+    runAppleCommander(appleCommander, ["-d", disk, "HELLO"]);
+    runAppleCommander(appleCommander, ["-bas", disk, "HELLO"], { input: listing });
+    if (emptyFile) runAppleCommander(appleCommander, ["-ptx", disk, emptyFile], { input: "" });
     await rm(capture, { force: true });
     await writeFile(config, `[Configuration]\nApple2 Type=17\nVersion=${acceptedVersion}\nNo-Slot clock=1\n[Configuration\\Slot 1]\nCard type=4\nPrinter Filename=${capture}\nAppend to printer file=0\nConvert Encoding=1\nFilter Unprintable=1\n`, "ascii");
     child = spawn(resolve(emulator), ["-conf", config, "-d1", disk, "-s7", "empty", "-s1", "parallel", "-model", model, "-noreg", "-no-printscreen-dlg", "-clock-multiplier", "3.9"], { windowsHide: true, stdio: "ignore" });
@@ -88,7 +89,7 @@ for (const file of modules) {
       const stopped = new Promise((done) => child.once("exit", done));
       child.kill();
       await stopped;
-      const catalogue = run("java", ["-jar", resolve(appleCommander), "-ls", disk]);
+      const catalogue = runAppleCommander(appleCommander, ["-ls", disk]);
       for (const name of absentFiles) if (new RegExp(`^\\s*${name}\\s`, "imu").test(catalogue)) throw new Error(`${name} is still present in the disk catalogue.`);
       await writeFile(join(dir, "catalogue.txt"), catalogue, "utf8");
     }

@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
+import { addProjectAgentAssets } from "./project-agent-assets.mjs";
 
 export async function createProject({ cwd = process.cwd(), projectPath }) {
   if (!projectPath) {
@@ -13,6 +14,7 @@ export async function createProject({ cwd = process.cwd(), projectPath }) {
   await writeNewFile(resolve(root, "source", "main.mbas"), mainSource(projectName));
   await writeNewFile(resolve(root, "tests", "main-tests.mbas"), mainTestSource());
   await writeNewFile(resolve(root, "metabasic.json"), `${JSON.stringify({ files: ["source/main.mbas"], minimumScreenColumns: 22 }, null, 2)}\n`);
+  await addProjectAgentAssets(root);
 
   console.log(`created project ${projectPath}`);
 }

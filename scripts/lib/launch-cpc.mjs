@@ -30,7 +30,7 @@ export async function launchCpc(options) {
   let diskPath = outputPathFor(cwd, options.outDir, options.profile, "cpc", program.name, ".dsk");
   const capture = resolve(cwd, options.outDir, "transfer", "printer", options.profile, options.targetConfiguration, `${program.name}.txt`);
   await mkdir(dirname(capture), { recursive: true });
-  const sourceConfig = emulator.configPath ? resolve(cwd, emulator.configPath) : resolve(dirname(emulatorPath), "cap32.cfg");
+  const sourceConfig = resolve(dirname(emulatorPath), "cap32.cfg");
   const isolatedConfig = resolve(staging, "cap32.cfg");
   await writeFile(isolatedConfig, capriceConfiguration(await readFile(sourceConfig, "utf8"), emulatorPath, capture));
   if (options.testMode && options.testPrinterOutput) {

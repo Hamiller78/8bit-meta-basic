@@ -29,11 +29,17 @@ describe("extension example projects", () => {
       await writeFile(join(sample, "texts", "en", "intro.txt"), "Hello");
       await writeFile(join(sample, "build", "old.bas"), "generated");
       await writeFile(join(sample, "metabasic-tools.json"), '{"private":true}');
+      await writeFile(join(sample, "AGENTS.md"), "Keep these example-specific instructions.");
+      await mkdir(join(sample, ".agents", "skills", "metabasic-app"), { recursive: true });
+      await writeFile(join(sample, ".agents", "skills", "metabasic-app", "SKILL.md"), "Keep this example-specific skill.");
       const [example] = await listExamples(join(root, "samples"));
       const destination = join(root, "new-demo");
       await copyExample(example, destination);
       expect(await readFile(join(destination, "source", "main.mbas"), "utf8")).toContain("READY");
       expect(await readFile(join(destination, "tests", "main-tests.mbas"), "utf8")).toContain("Smoke");
+      expect(await readFile(join(destination, "AGENTS.md"), "utf8")).toBe("Keep these example-specific instructions.");
+      expect(await readFile(join(destination, ".agents", "skills", "metabasic-app", "SKILL.md"), "utf8")).toBe("Keep this example-specific skill.");
+      expect(await readFile(join(destination, ".metabasic", "docs", "language-reference.md"), "utf8")).toContain("Meta-BASIC language reference");
       expect(await readFile(join(destination, "texts", "en", "intro.txt"), "utf8")).toBe("Hello");
       await expect(access(join(destination, "build"))).rejects.toThrow();
       await expect(access(join(destination, "metabasic-tools.json"))).rejects.toThrow();

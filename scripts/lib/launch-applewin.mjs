@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { basename, join, resolve } from "node:path";
 import { buildTarget, outputPathFor, programIdentity } from "./build-target.mjs";
 import { loadToolConfiguration, resolveTargetConfiguration } from "../target-configurations.mjs";
+import { runAppleCommander } from "./applecommander.mjs";
 import { reportTestLaunch } from "./test-launch-report.mjs";
 
 export function parseAppleWinArgs(argv) {
@@ -46,9 +47,9 @@ export async function launchAppleWin(options) {
   const target = resolveTargetConfiguration(configuration, options.targetConfiguration, { compilerTarget: "apple2", emulatorType: "applewin" });
   const emulator = target.emulator;
   for (const field of ["path", "dosDisk", "appleCommander", "acceptedConfig"]) if (!emulator[field]) throw new Error(`AppleWin ${field} is not configured for "${options.targetConfiguration}".`);
-  const executable = resolve(cwd, emulator.path), template = resolve(cwd, emulator.dosDisk), jar = resolve(cwd, emulator.appleCommander);
+  const executable = resolve(cwd, emulator.path), template = resolve(cwd, emulator.dosDisk), commander = resolve(cwd, emulator.appleCommander);
   const acceptedConfig = resolve(cwd, emulator.acceptedConfig);
-  await Promise.all([access(executable), access(template), access(jar), access(acceptedConfig)]);
+  await Promise.all([access(executable), access(template), access(commander), access(acceptedConfig)]);
   const acceptedVersion = /^Version=([^\r\n]+)$/mu.exec(await readFile(acceptedConfig, "utf8"))?.[1];
   if (!acceptedVersion) throw new Error("AppleWin acceptedConfig must record acceptance of the installed version's license.");
   await buildTarget({ ...options, target: "apple2", runTools: false, testOutputDevice: options.testOutputDevice ?? "text-printer" });
@@ -68,11 +69,7 @@ export async function launchAppleWin(options) {
   const disk = join(staging, "program.dsk"), ini = join(staging, "applewin.ini"), printer = join(staging, "printer.txt");
   await copyFile(template, disk);
   await chmod(disk, 0o666);
-  const java = emulator.javaPath || "java";
-  const run = (args, input) => {
-    const result = spawnSync(java, ["-jar", jar, ...args], { cwd, input, encoding: "utf8", windowsHide: true });
-    if (result.error || result.status !== 0 || /(?:^|\n)Error:/u.test(`${result.stdout ?? ""}\n${result.stderr ?? ""}`)) throw new Error(`AppleCommander failed: ${result.error?.message ?? result.stderr ?? result.stdout}`);
-  };
+  const run = (args, input) => runAppleCommander(commander, args, { cwd, javaPath: emulator.javaPath, input });
   run(["-u", disk, "HELLO"]);
   run(["-d", disk, "HELLO"]);
   run(["-bas", disk, "HELLO"], listing);

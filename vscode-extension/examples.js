@@ -1,5 +1,6 @@
 ﻿const fs = require("node:fs/promises");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const skippedDirectories = new Set(["build", "dist", "node_modules", ".git", ".vscode"]);
 const skippedFiles = new Set(["tools.local.json", "metabasic-tools.json"]);
@@ -29,7 +30,7 @@ async function listExamples(root) {
   return examples.sort((a, b) => a.label.localeCompare(b.label));
 }
 
-async function copyExample(example, destination) {
+async function copyExample(example, destination, toolRoot = path.resolve(__dirname, "..")) {
   // Refuse existing folders, including empty ones, before creating anything.
   await fs.mkdir(destination);
   if (example.kind === "source") {
@@ -37,10 +38,13 @@ async function copyExample(example, destination) {
     const name = path.basename(example.source);
     await fs.copyFile(example.source, path.join(destination, "source", name), require("node:fs").constants.COPYFILE_EXCL);
     await fs.writeFile(path.join(destination, "metabasic.json"), `${JSON.stringify({ files: [`source/${name}`] }, null, 2)}\n`, { flag: "wx" });
-    return;
+  } else {
+    if (example.kind === "flat") await fs.mkdir(path.join(destination, "source"));
+    await copyFiles(example.source, destination, example.kind === "flat");
   }
-  if (example.kind === "flat") await fs.mkdir(path.join(destination, "source"));
-  await copyFiles(example.source, destination, example.kind === "flat");
+  const moduleUrl = pathToFileURL(path.join(toolRoot, "scripts", "lib", "project-agent-assets.mjs")).href;
+  const { addProjectAgentAssets } = await import(moduleUrl);
+  await addProjectAgentAssets(destination);
 }
 
 async function copyFiles(source, destination, flatRoot = false) {

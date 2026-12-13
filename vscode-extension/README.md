@@ -40,6 +40,12 @@ selection to a new folder. Flat multi-file examples are adapted to the conventio
 `source/` layout. Existing destination folders are not overwritten. If a copy or
 scaffold fails partway through, the new folder may contain partial output.
 
+New projects and copies of examples also include `AGENTS.md`, an application
+skill under `.agents/skills/`, and a snapshot of the MetaBASIC reference docs under
+`.metabasic/docs/`. These help coding agents work without a compiler checkout.
+Existing example-specific agent files are preserved. The reference snapshot reflects
+the installed MetaBASIC tools at creation time; it does not update automatically.
+
 Examples retain their own screen and target requirements; use Build Target when
 an example does not fit every standard target. Bundled examples omit generated
 build files and machine-local tool configuration.
@@ -72,6 +78,8 @@ in the [running guide](https://github.com/Hamiller78/8bit-meta-basic/blob/main/d
 For setup, select a DOS 3.3 system disk containing a `HELLO` program, such as
 `DOS 3.3 System Master - 680-0210-A.dsk`; a blank disk cannot boot the program.
 The launcher copies the selected disk before modifying it.
+When that System Master is beside the selected AppleWin executable, the setup
+overview fills in its path automatically if no disk has already been selected.
 
 Build artifacts are written below the open project folder, for example:
 
@@ -106,9 +114,12 @@ Packaged `.vsix` builds use the bundled compiler tools by default. If you want t
 
 Run **MetaBASIC: Configure Tools...** to set up tools once for your VS Code profile.
 You can run it without a project open. The overview groups the packaging tools,
-emulators, and support files by target and explains what each is used for. Type a
+emulators, and support files in expandable target sections, explains what each is used for, and gives
+location hints and project links where available. Type a
 path or use its Browse button, then select Save; Cancel closes the overview without
 changing the configuration. Saving without paths creates the unconfigured template.
+Each section shows whether none, some, or all of its fields are filled. Optional
+fields count too; these indicators do not verify that the paths work.
 The C64 and VIC-20 normally share a single petcat selection; configurations with
 different petcat paths retain separate selections.
 For Apple II, select the AppleWin executable and choose **Set up AppleWin…**.

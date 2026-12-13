@@ -39,7 +39,7 @@ export function resolveProjectToolPaths(config, projectRoot) {
   const targetConfigurations = Object.fromEntries(Object.entries(config.targetConfigurations ?? {}).map(([name, target]) => {
     if (!target || typeof target !== "object" || !target.emulator || typeof target.emulator !== "object") return [name, target];
     const emulator = { ...target.emulator };
-    for (const field of ["path", "workingDirectory", "sdcardPath", "configPath", "dosDisk", "appleCommander", "acceptedConfig", "printerOutputPath", "rs232OutputPath", "sharedDrivePath", "sharedDriveOutputPath"]) {
+    for (const field of ["path", "workingDirectory", "sdcardPath", "dosDisk", "appleCommander", "acceptedConfig", "printerOutputPath", "rs232OutputPath", "sharedDrivePath", "sharedDriveOutputPath"]) {
       if (emulator[field]) emulator[field] = pathValue(emulator[field]);
     }
     // AppleWin also permits a Java executable name resolved through PATH.

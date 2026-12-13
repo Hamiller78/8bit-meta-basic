@@ -7,12 +7,13 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { renderToolSetup } = require("../vscode-extension/tool-setup-view.js") as { renderToolSetup: (choices: unknown[], configuration: object, configPath: string) => string };
+const { classifyCompletion, renderToolSetup } = require("../vscode-extension/tool-setup-view.js") as { classifyCompletion: (values: string[]) => { state: string; filled: number; total: number }; renderToolSetup: (choices: unknown[], configuration: object, configPath: string) => string };
 const { prepareAppleWin } = require("../vscode-extension/applewin-setup.js") as { prepareAppleWin: (executable: string, root: string, spawn: (executable: string, args: string[], options: { windowsHide: boolean }) => EventEmitter) => Promise<string> };
-const { setupChoices, loadSetup, saveSetup } = require("../vscode-extension/tool-setup.js") as {
-  setupChoices: (configuration: object, projectRoot: string) => Array<{ label: string; kind: string; description: string; dialogTitle?: string; apply(value: string): void }>;
+const { setupChoices, loadSetup, saveSetup, findAppleWinSystemDisk } = require("../vscode-extension/tool-setup.js") as {
+  setupChoices: (configuration: object, projectRoot: string) => Array<{ label: string; kind: string; description: string; dialogTitle?: string; source?: { hint: string; url?: string; linkLabel?: string }; apply(value: string): void }>;
   loadSetup: (configPath: string, templatePath: string) => Promise<{ configuration: unknown; original: string | undefined }>;
   saveSetup: (configPath: string, configuration: unknown, original: string | undefined) => Promise<void>;
+  findAppleWinSystemDisk: (executable: string) => Promise<string | undefined>;
 };
 
 describe("extension tool setup", () => {
@@ -46,9 +47,33 @@ describe("extension tool setup", () => {
     const config = { targets: { c64: { tools: [{ name: "petcat", path: "", args: ["-w2"] }] }, vic20: { tools: [{ name: "petcat", path: "", args: ["-l", "1201"] }] } } };
     const choices = setupChoices(config, resolve("project"));
     expect(choices.map((choice) => choice.label)).toEqual(["C64 and VIC-20: petcat"]);
+    expect(choices[0].source?.hint).toContain("Included with VICE");
+    expect(choices[0].source?.url).toBe("https://vice-emu.sourceforge.io/");
     choices[0].apply("/tools/petcat");
     expect(config.targets.c64.tools[0]).toEqual({ name: "petcat", path: "/tools/petcat", args: ["-w2"] });
     expect(config.targets.vic20.tools[0]).toEqual({ name: "petcat", path: "/tools/petcat", args: ["-l", "1201"] });
+  });
+
+  it("shows source hints and links in the configuration overview", async () => {
+    const config = JSON.parse(await readFile(resolve("scripts/tools.example.json"), "utf8"));
+    const choices = setupChoices(config, resolve("project"));
+    const hint = (label: string) => choices.find((choice) => choice.label === label)?.source;
+    expect(hint("spectrum: bas2tap")?.hint).toContain("BAS2TAP");
+    expect(hint("atari800xl: basicParser")?.url).toBe("https://github.com/dmsc/tbxl-parser");
+    expect(hint("atari800xl: dir2atr")?.hint).toContain("AtariSIO");
+    expect(hint("atari800xl: dir2atr")?.hint).toContain("ATR/AtariSIO/tools");
+    expect(hint("atari800xl: dir2atr")?.url).toBe("https://github.com/wudsn/wudsn-ide-tools");
+    expect(hint("apple2: AppleCommander")?.hint).toContain("Tested with the Windows executable ac-windows-amd64-16.0.exe");
+    expect(hint("apple2: AppleCommander")?.hint).toContain("JAR files are also supported in principle and require Java");
+    expect(hint("apple2: AppleCommander")?.url).toBe("https://github.com/AppleCommander/AppleCommander/releases/tag/16.0");
+    expect(choices.some((choice) => choice.label === "cpc: Caprice32 configuration")).toBe(false);
+    expect(hint("agon: SD card folder")?.hint).toContain("bbcbasic24.bin");
+    expect(choices.some((choice) => choice.label === "agon: working folder")).toBe(false);
+    expect(hint("apple2: DOS system disk")?.hint).toContain("BLANK.DSK");
+    const html = renderToolSetup(choices, config, "tools.json");
+    expect(html).toContain("Included with VICE; on Windows, look for petcat.exe");
+    expect(html).toContain('href="https://vice-emu.sourceforge.io/"');
+    expect(html).toContain("Required before launching Apple II programs.");
   });
 
   it("retains separate petcat choices when existing paths differ", () => {
@@ -59,6 +84,28 @@ describe("extension tool setup", () => {
     expect(config.targets.vic20.petcat.path).toBe("vic20-petcat");
   });
 
+  it("groups shared petcat and both Commodore emulators in one section", async () => {
+    const config = JSON.parse(await readFile(resolve("scripts/tools.example.json"), "utf8"));
+    const choices = setupChoices(config, resolve("project"));
+    const html = renderToolSetup(choices, config, "tools.json");
+    const sections = [...html.matchAll(/<details><summary>([^<]+)<span class="completion"[\s\S]*?<\/details>/gu)];
+    const commodore = sections.filter((section) => section[1] === "C64 and VIC-20");
+    expect(commodore).toHaveLength(1);
+    expect(commodore[0][0]).toContain('data-label="C64 and VIC-20: petcat"');
+    expect(commodore[0][0]).toContain('data-label="c64: emulator"');
+    expect(commodore[0][0]).toContain('data-label="vic20: emulator"');
+    expect(commodore[0][0].match(/data-index="\d+"/gu)).toHaveLength(3);
+    expect(classifyCompletion(["petcat.exe", "x64sc.exe", ""]).state).toBe("partial");
+  });
+
+  it("keeps distinct petcat paths labeled within the combined Commodore section", () => {
+    const config = { targets: { c64: { petcat: { path: "c64-petcat" } }, vic20: { petcat: { path: "vic20-petcat" } } } };
+    const html = renderToolSetup(setupChoices(config, resolve("project")), config, "tools.json");
+    expect(html).toContain("Commodore 64 — petcat");
+    expect(html).toContain("VIC-20 — petcat");
+    expect([...html.matchAll(/<details><summary>C64 and VIC-20<span/gu)]).toHaveLength(1);
+  });
+
   it("explains the required Apple II system disk in setup and its file picker", () => {
     const config = { targetConfigurations: { apple2: { emulator: { type: "applewin", path: "", dosDisk: "" } } } };
     const disk = setupChoices(config, resolve("project")).find((choice) => choice.label === "apple2: DOS system disk")!;
@@ -66,6 +113,22 @@ describe("extension tool setup", () => {
     expect(disk.dialogTitle).toContain("not a blank disk");
     disk.apply("system.dsk");
     expect(config.targetConfigurations.apple2.emulator.dosDisk).toBe("system.dsk");
+  });
+
+  it("finds the AppleWin-distributed system disk beside the selected executable", async () => {
+    const root = await mkdtemp(join(tmpdir(), "metabasic-applewin-disk-"));
+    try {
+      const executable = join(root, "AppleWin-x64.exe");
+      const disk = join(root, "DOS 3.3 System Master - 680-0210-A.dsk");
+      await writeFile(executable, "emulator");
+      expect(await findAppleWinSystemDisk(executable)).toBeUndefined();
+      await writeFile(join(root, "BLANK.DSK"), "not the system disk");
+      expect(await findAppleWinSystemDisk(executable)).toBeUndefined();
+      await writeFile(disk, "system disk");
+      expect(await findAppleWinSystemDisk(executable)).toBe(disk);
+      expect(await findAppleWinSystemDisk(join(root, "missing.exe"))).toBeUndefined();
+      expect(await findAppleWinSystemDisk("relative.exe")).toBeUndefined();
+    } finally { await rm(root, { recursive: true, force: true }); }
   });
 
   it("offers guided AppleWin setup without asking for an INI file", () => {
@@ -81,11 +144,18 @@ describe("extension tool setup", () => {
   it("groups computer entries and escapes paths in the overview", () => {
     const config = { targets: { spectrum: { tools: [{ name: "bas2tap", path: '<bad "path">' }] } }, targetConfigurations: { spectrum48: { compilerTarget: "spectrum", computer: { model: "48K" }, emulator: { type: "fuse", path: "" } } } };
     const html = renderToolSetup(setupChoices(config, resolve("project")), config, 'config "<unsafe>"');
-    expect(html).toContain("<h2>ZX Spectrum</h2>");
+    expect(html).toContain('<details><summary>ZX Spectrum<span class="completion"');
     expect(html).toContain("48K (spectrum48) — emulator");
     expect(html).toContain("&lt;bad &quot;path&quot;&gt;");
     expect(html).toContain("config &quot;&lt;unsafe&gt;&quot;");
     expect(html).toContain("Content-Security-Policy");
+  });
+
+  it("classifies empty, partially filled, and fully filled sections", () => {
+    expect(classifyCompletion(["", "  "])).toEqual({ state: "empty", filled: 0, total: 2 });
+    expect(classifyCompletion(["/path/to/tool", ""])).toEqual({ state: "partial", filled: 1, total: 2 });
+    expect(classifyCompletion(["/path/to/tool", "/path/to/emulator"])).toEqual({ state: "complete", filled: 2, total: 2 });
+    expect(classifyCompletion(["", "/path/to/emulator"])).toEqual({ state: "partial", filled: 1, total: 2 });
   });
 
   it("keeps AppleWin's own first-run settings after it closes normally", async () => {

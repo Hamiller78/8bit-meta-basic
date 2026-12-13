@@ -15,6 +15,12 @@ describe("VS Code extension packaging", () => {
       await mkdir(join(root, "scripts", "lib"), { recursive: true });
       await mkdir(join(root, "dist"), { recursive: true });
       await mkdir(join(root, "vscode-extension"), { recursive: true });
+      await mkdir(join(root, "project-template", ".agents", "skills", "metabasic-app"), { recursive: true });
+      await mkdir(join(root, "docs"), { recursive: true });
+      await writeFile(join(root, "LICENSE"), "License for reference documentation");
+      await writeFile(join(root, "project-template", "AGENTS.md"), "Project instructions");
+      await writeFile(join(root, "project-template", ".agents", "skills", "metabasic-app", "SKILL.md"), "Skill instructions");
+      await writeFile(join(root, "docs", "language-reference.md"), "Language reference");
       await mkdir(join(root, "examples", "demo", "source"), { recursive: true });
       await mkdir(join(root, "examples", "demo", "build"), { recursive: true });
       await writeFile(join(root, "examples", "demo", "source", "main.mbas"), 'print "READY"\n');
@@ -33,6 +39,9 @@ describe("VS Code extension packaging", () => {
       expect(JSON.parse(await readFile(join(root, "vscode-extension", "tools", "scripts", "tools.example.json"), "utf8"))).toEqual({ targets: {} });
       expect(await readFile(join(root, "vscode-extension", "tools", "examples", "demo", "source", "main.mbas"), "utf8")).toContain("READY");
       expect(await readFile(join(root, "vscode-extension", "tools", "examples", "colors.mbas"), "utf8")).toContain("COLORS");
+      expect(await readFile(join(root, "vscode-extension", "tools", "project-template", ".agents", "skills", "metabasic-app", "SKILL.md"), "utf8")).toContain("Skill instructions");
+      expect(await readFile(join(root, "vscode-extension", "tools", "docs", "language-reference.md"), "utf8")).toContain("Language reference");
+      expect(await readFile(join(root, "vscode-extension", "tools", "LICENSE"), "utf8")).toContain("License for reference documentation");
       await expect(readFile(join(root, "vscode-extension", "tools", "examples", "demo", "build", "old.bas"), "utf8")).rejects.toThrow();
       await expect(readFile(join(root, "vscode-extension", "tools", "examples", "demo", "tools.local.json"), "utf8")).rejects.toThrow();
       execFileSync(process.execPath, [join(root, "vscode-extension", "tools", "scripts", "build-all.mjs")]);

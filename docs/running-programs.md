@@ -34,9 +34,11 @@ existing instance interferes. General launcher options are documented in
 
 For an ordinary application, configure the `apple2` target in the tool
 configuration with the AppleWin executable (`path`), a DOS 3.3 system disk with
-an existing `HELLO` program (`dosDisk`), AppleCommander JAR (`appleCommander`),
-and the accepted AppleWin INI (`acceptedConfig`). Optionally set `javaPath` to a
-Java executable; otherwise `java` on PATH is used.
+an existing `HELLO` program (`dosDisk`), an AppleCommander Windows executable or
+JAR (`appleCommander`), and the accepted AppleWin INI (`acceptedConfig`). Download
+`ac-windows-amd64-16.0.exe` from the [AppleCommander 16.0 release](https://github.com/AppleCommander/AppleCommander/releases/tag/16.0)
+and select it directly: it is a command-line tool, not an installer, and does not
+need Java. For a JAR, optionally set `javaPath`; otherwise `java` on PATH is used.
 
 In the VS Code extension, choose **Set up AppleWin…** after selecting the emulator.
 AppleWin opens with separate settings; review its license and close it,
@@ -44,7 +46,7 @@ then save the overview. The extension keeps the resulting INI and fills in
 `acceptedConfig`. Existing configured INI files remain usable. Standalone CLI
 configuration still requires the `acceptedConfig` path explicitly.
 
-Keep the configured JAR, accepted INI, and source disk outside `build/` so that
+Keep AppleCommander, the accepted INI, and the source disk outside `build/` so that
 clearing generated output does not remove them. The ignored `local-tools/`
 directory is available for machine-local tools and configuration. Then launch, for example:
 
@@ -70,15 +72,15 @@ disk remain in the launch directory. `--timeout` specifies the deadline in secon
 complete instruction suite can exceed Apple II memory, so use the per-module
 orchestrator below for full conformance runs.
 
-The experimental Apple II instruction-suite runner uses AppleWin 1.32.1.0, Java
-17 and AppleCommander 1.8.0. It copies a DOS 3.3 system disk for each module,
-replaces `HELLO` on the copy with the tokenized runner, and captures slot-1
-parallel-printer output. Supply the paths to the AppleWin executable, system disk,
-AppleCommander JAR and an AppleWin INI file for which the user has already accepted
-the displayed license for the installed version:
+The experimental Apple II instruction-suite runner has been checked with AppleWin
+1.32.1.0 and both native AppleCommander 16.0 and AppleCommander 1.8.0 with Java 17.
+It copies a DOS 3.3 system disk for each module, replaces `HELLO` on the copy with
+the tokenized runner, and captures slot-1 parallel-printer output. Supply the paths
+to AppleWin, the system disk, AppleCommander, and an AppleWin INI file recording
+acceptance of the installed version's license:
 
 ```text
-npm run test:language:apple2 -- --emulator <AppleWin-x64.exe> --disk <DOS-system.dsk> --applecommander <AppleCommander-ac.jar> --accepted-config <applewin.ini>
+npm run test:language:apple2 -- --emulator <AppleWin-x64.exe> --disk <DOS-system.dsk> --applecommander <AppleCommander.exe-or.jar> --accepted-config <applewin.ini>
 ```
 
 Use `--module screen` to select one module, `--profile debug` to select the debug
@@ -491,7 +493,7 @@ the project setting.
 Status: **tokenized launch, German San Golpe intro, and the then-current 50-test
 instruction suite verified in Fab Agon Emulator 1.2.5 with BBC BASIC ADL 1.03**.
 
-Put `bin/bbcbasic24.bin` on the selected virtual card. This backend uses the ADL
+Put `bin/bbcbasic24.bin` on the selected virtual card. MetaBASIC checks for it before launch. The emulator runs from its executable folder by default; `workingDirectory` can override this for an existing custom setup. This backend uses the ADL
 1.03 interpreter; its capabilities are described in [targets](targets.md#agon-light).
 Configure Fab Agon's executable, working directory, virtual card path, and
 `--sdcard {sdcard}` argument. Launch with:

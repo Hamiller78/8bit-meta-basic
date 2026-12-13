@@ -1,6 +1,6 @@
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { buildTarget, outputPathFor, programIdentity } from "./build-target.mjs";
 import { parseDeviceKind } from "../device-options.mjs";
@@ -45,13 +45,7 @@ export async function launchAgon(options) {
   const basicArtifact = outputPathFor(cwd, options.outDir, options.profile, "agon", program.name, ".bas");
   const artifact = outputPathFor(cwd, options.outDir, options.profile, "agon", program.name, ".bbc");
   if (!(await exists(artifact))) throw new Error(`Agon tokenized BASIC artifact not found: ${artifact}.`);
-  if (!emulator?.path) throw new Error(`No emulator path configured for target configuration "${options.targetConfiguration}" in ${options.configPath}.`);
-  if (!emulator?.sdcardPath) throw new Error(`No emulator sdcardPath configured for target configuration "${options.targetConfiguration}" in ${options.configPath}.`);
-
-  const emulatorPath = resolve(cwd, emulator.path);
-  const sdcardPath = resolve(cwd, emulator.sdcardPath);
-  if (!(await exists(emulatorPath))) throw new Error(`Fab Agon Emulator not found at ${emulator.path}.`);
-  if (!(await exists(sdcardPath))) throw new Error(`Agon virtual SD card directory not found at ${emulator.sdcardPath}.`);
+  const { emulatorPath, sdcardPath, workingDirectory } = await resolveAgonRuntime(cwd, emulator, options.targetConfiguration, options.configPath);
 
   if (options.restart) await terminateExistingEmulator(emulatorPath);
   await prepareSdCard({ artifact, basicArtifact, sdcardPath, emulator, includeTestErrorTrap: options.testMode });
@@ -62,13 +56,25 @@ export async function launchAgon(options) {
   const env = options.hidden && process.platform === "win32"
     ? { ...process.env, SDL_VIDEODRIVER: "dummy", SDL_RENDER_DRIVER: "software" }
     : process.env;
-  const child = spawn(emulatorPath, args, { cwd: emulator.workingDirectory ? resolve(cwd, emulator.workingDirectory) : cwd, detached: true, stdio: "ignore", windowsHide: options.hidden, env });
+  const child = spawn(emulatorPath, args, { cwd: workingDirectory, detached: true, stdio: "ignore", windowsHide: options.hidden, env });
   if (options.testMode && options.testPrinterOutput && process.env.METABASIC_TEST_RUN_TOKEN) {
     await new Promise((done, fail) => { child.once("spawn", done); child.once("error", fail); });
     reportTestLaunch({ pid: child.pid, capture: resolve(sdcardPath, "MCP.DAT"), error: resolve(sdcardPath, "MCP.ERR"), managed: false });
   }
   child.unref();
   console.log(`launched target configuration "${options.targetConfiguration}" (${targetConfiguration.computer?.model ?? "Agon Light"}) in ${emulator.name ?? "Fab Agon Emulator"} with ${relativeToCwd(cwd, artifact)}`);
+}
+
+export async function resolveAgonRuntime(cwd, emulator, targetConfiguration, configPath) {
+  if (!emulator?.path) throw new Error(`No emulator path configured for target configuration "${targetConfiguration}" in ${configPath}.`);
+  if (!emulator?.sdcardPath) throw new Error(`No emulator sdcardPath configured for target configuration "${targetConfiguration}" in ${configPath}.`);
+  const emulatorPath = resolve(cwd, emulator.path);
+  const sdcardPath = resolve(cwd, emulator.sdcardPath);
+  if (!(await exists(emulatorPath))) throw new Error(`Fab Agon Emulator not found at ${emulator.path}.`);
+  if (!(await exists(sdcardPath))) throw new Error(`Agon virtual SD card directory not found at ${emulator.sdcardPath}.`);
+  const basicBinary = emulator.basicBinary || "bin/bbcbasic24.bin";
+  if (!(await exists(resolve(sdcardPath, basicBinary)))) throw new Error(`BBC BASIC for Agon not found at ${resolve(sdcardPath, basicBinary)}. Place the 24-bit ADL BBC BASIC binary on the virtual SD card or select the correct card.`);
+  return { emulatorPath, sdcardPath, workingDirectory: emulator.workingDirectory ? resolve(cwd, emulator.workingDirectory) : dirname(emulatorPath) };
 }
 
 async function prepareSdCard({ artifact, basicArtifact, sdcardPath, emulator, includeTestErrorTrap }) {
@@ -87,7 +93,7 @@ async function prepareSdCard({ artifact, basicArtifact, sdcardPath, emulator, in
   } else {
     await writeFile(resolve(sdcardPath, cardProgramName), await readFile(artifact));
   }
-  const basicBinary = emulator.basicBinary ?? "bin/bbcbasic24.bin";
+  const basicBinary = emulator.basicBinary || "bin/bbcbasic24.bin";
   const autoexec = `LOAD ${basicBinary}\r\nRUN . /${cardProgramName}\r\n`;
   await writeFile(resolve(sdcardPath, "autoexec.txt"), autoexec, "ascii");
 }

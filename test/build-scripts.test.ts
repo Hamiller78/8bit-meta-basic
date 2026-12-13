@@ -432,9 +432,29 @@ describe("build scripts", () => {
     expect(await readFile(join(dir, "demo", "source", "main.mbas"), "utf8")).toContain('print "DEMO"');
     expect(JSON.parse(await readFile(join(dir, "demo", "metabasic.json"), "utf8"))).toMatchObject({ minimumScreenColumns: 22 });
     expect(await readFile(join(dir, "demo", "tests", "main-tests.mbas"), "utf8")).toContain("test ProjectStarts()");
+    expect(await readFile(join(dir, "demo", "AGENTS.md"), "utf8")).toContain("application skill");
+    expect(await readFile(join(dir, "demo", ".agents", "skills", "metabasic-app", "SKILL.md"), "utf8")).toContain("name: metabasic-app");
+    expect(await readFile(join(dir, "demo", ".metabasic", "docs", "language-reference.md"), "utf8")).toContain("Meta-BASIC language reference");
+    expect(await readFile(join(dir, "demo", ".metabasic", "docs", "LICENSE"), "utf8")).toBe(await readFile("LICENSE", "utf8"));
     expect(await readFile(join(dir, "demo", "source", "math.mbas"), "utf8")).toContain("function MathDouble(Value)");
     expect(await readFile(join(dir, "demo", "tests", "math-tests.mbas"), "utf8")).toContain("test MathDoubleWorks()");
     await expect(addModule({ cwd: dir, projectPath: "demo", moduleName: "math" })).rejects.toThrow("Refusing to overwrite existing file");
+  });
+
+  it("preserves existing agent guidance when scaffolding into a directory", async () => {
+    const { createProject } = await import("../scripts/lib/scaffold-project.mjs");
+    const dir = await mkdtemp(join(tmpdir(), "mbas-scaffold-guidance-"));
+    try {
+      await mkdir(join(dir, ".agents", "skills", "metabasic-app"), { recursive: true });
+      await mkdir(join(dir, ".metabasic", "docs"), { recursive: true });
+      await writeFile(join(dir, "AGENTS.md"), "Existing instructions");
+      await writeFile(join(dir, ".agents", "skills", "metabasic-app", "SKILL.md"), "Existing skill");
+      await writeFile(join(dir, ".metabasic", "docs", "language-reference.md"), "Existing reference");
+      await createProject({ projectPath: dir });
+      expect(await readFile(join(dir, "AGENTS.md"), "utf8")).toBe("Existing instructions");
+      expect(await readFile(join(dir, ".agents", "skills", "metabasic-app", "SKILL.md"), "utf8")).toBe("Existing skill");
+      expect(await readFile(join(dir, ".metabasic", "docs", "language-reference.md"), "utf8")).toBe("Existing reference");
+    } finally { await rm(dir, { recursive: true, force: true }); }
   });
 
   it("finds all Meta-BASIC sources in one directory", async () => {
