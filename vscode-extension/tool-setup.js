@@ -68,12 +68,15 @@ function setupChoices(configuration, projectRoot) {
       disk.source = { hint: "The DOS 3.3 System Master beside AppleWin is detected automatically when available. You can also choose another system disk; BLANK.DSK is not one." };
       const commander = add(`${name}: AppleCommander`, emulator, "appleCommander", "file", "Puts the compiled program on a copy of the Apple II disk.");
       commander.source = { hint: "Tested with the Windows executable ac-windows-amd64-16.0.exe, which does not need Java. Older AppleCommander versions distributed as JAR files are also supported in principle and require Java.", url: "https://github.com/AppleCommander/AppleCommander/releases/tag/16.0", linkLabel: "AppleCommander 16.0 download" };
+      emulatorChoice.javaToolIndex = choices.indexOf(commander);
       const appleSetup = add(`${name}: AppleWin first-time setup`, emulator, "acceptedConfig", "file", "Required before launching Apple II programs. Open AppleWin once, review its license, and close it. MetaBASIC remembers the setup.");
       appleSetup.appleWinEmulatorIndex = choices.indexOf(emulatorChoice);
     }
     if (emulator.type === "applewin" || emulator.type === "jkcemu") {
       const java = add(`${name}: Java executable`, emulator, "javaPath", "file", emulator.type === "applewin" ? "Optional for an AppleCommander JAR; leave empty for the Windows executable or when Java is on PATH." : "Runs the Java tool; leave empty when Java is on PATH.");
       java.source = { hint: "If needed, select java.exe in the bin folder of your Java installation." };
+      java.javaKind = emulator.type;
+      java.javaToolIndex = emulator.type === "applewin" ? emulatorChoice.javaToolIndex : choices.indexOf(emulatorChoice);
     }
     if (emulator.type === "altirra" || emulator.type === "atari800") {
       const drive = add(`${name}: shared-drive folder`, emulator, "sharedDrivePath", "folder", "Host folder used to capture Atari test output; Altirra also needs its H: device configured.", (value) => {

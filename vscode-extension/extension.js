@@ -6,6 +6,7 @@ const { createMetaBasicDiagnostics } = require("./diagnostics");
 const { listExamples, copyExample, projectNameError } = require("./examples");
 const { setupChoices, loadSetup, saveSetup, findAppleWinSystemDisk } = require("./tool-setup");
 const { renderToolSetup } = require("./tool-setup-view");
+const { checkJava } = require("./java-check");
 const { prepareAppleWin } = require("./applewin-setup");
 
 const output = vscode.window.createOutputChannel("MetaBASIC");
@@ -62,6 +63,12 @@ async function configureTools(context) {
       panel.onDidDispose(() => { alive = false; resolve(); });
       panel.webview.onDidReceiveMessage(async (message) => {
         if (message?.command === "cancel") { panel.dispose(); return; }
+        if (message?.command === "checkJava" && Number.isInteger(message.index) && choices[message.index]?.javaKind && typeof message.tool === "string" && typeof message.javaPath === "string") {
+          const choice = choices[message.index];
+          const result = await checkJava({ kind: choice.javaKind, tool: message.tool, javaPath: message.javaPath, root: projectPath ?? path.dirname(configPath) });
+          if (alive) await panel.webview.postMessage({ command: "javaResult", index: message.index, tool: message.tool, javaPath: message.javaPath, ...result });
+          return;
+        }
         if (message?.command === "findAppleWinDisk" && Number.isInteger(message.index) && Number.isInteger(choices[message.index]?.appleWinDiskIndex) && typeof message.executable === "string" && message.executable.trim()) {
           try {
             const executable = message.executable.trim();

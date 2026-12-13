@@ -118,8 +118,10 @@ emulators, and support files in expandable target sections, explains what each i
 location hints and project links where available. Type a
 path or use its Browse button, then select Save; Cancel closes the overview without
 changing the configuration. Saving without paths creates the unconfigured template.
-Each section shows whether none, some, or all of its fields are filled. Optional
-fields count too; these indicators do not verify that the paths work.
+Each section shows whether none, some, or all of its fields are filled. Java
+fields count as ready when the selected JAR starts with the configured Java or
+the Java found on PATH; native AppleCommander does not need Java. The check runs
+the selected JAR with `--version`. Other paths are not verified by the indicators.
 The C64 and VIC-20 normally share a single petcat selection; configurations with
 different petcat paths retain separate selections.
 For Apple II, select the AppleWin executable and choose **Set up AppleWin…**.
