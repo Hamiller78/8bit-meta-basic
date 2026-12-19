@@ -634,17 +634,25 @@ export function lowerProgram(program: Program, options: LowerOptions = {}): Lowe
   let functionsEmitted = false;
 
   if (options.testMode) {
-    const globalResetInstructions: Instruction[] = [];
+    const globalsByModule = new Map<string, typeof globalsStatements>();
+    for (const statement of globalsStatements) {
+      const moduleGlobals = globalsByModule.get(statement.location.filename) ?? [];
+      moduleGlobals.push(statement);
+      globalsByModule.set(statement.location.filename, moduleGlobals);
+    }
     instructions.push(...(testRandom?.initialization ?? []));
     lowerStatements([...mainLayout.declarations, ...mainLayout.initializers], instructions, generator, context, undefined, { suppressBeep: true });
-    for (const statement of globalsStatements) {
-      lowerStatements(statement.body, globalResetInstructions, generator, context, undefined, { suppressBeep: true });
-    }
     lowerTestRunner(testStatements, instructions, generator, {
       printerOutput: options.testPrinterOutput === true,
       outputDevice: options.testOutputDevice ?? "printer",
       uppercaseNames: options.testRunnerUppercaseNames === true,
-      globalResetInstructions,
+      globalResetInstructions: (test) => {
+        const resets: Instruction[] = [];
+        for (const statement of globalsByModule.get(test.location.filename) ?? []) {
+          lowerStatements(statement.body, resets, generator, context, undefined, { suppressBeep: true });
+        }
+        return resets;
+      },
       beepState,
       runtimeResetInstructions: testRandom?.reset
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAppleWinArgs, verifyAppleWinCapture } from "../scripts/lib/launch-applewin.mjs";
+import { parseAppleWinArgs, verifyAppleWinCapture, verifyAppleDosProgramSize } from "../scripts/lib/launch-applewin.mjs";
 import { launcherScriptFor } from "../scripts/target-configurations.mjs";
 
 describe("AppleWin launcher", () => {
@@ -17,6 +17,10 @@ describe("AppleWin launcher", () => {
     expect(() => parseAppleWinArgs(["--run-tests", "--test-output-device", "rs232"])).toThrow(/printer/i);
     expect(() => parseAppleWinArgs(["--project"])).toThrow(/missing value/i);
     expect(parseAppleWinArgs(["--project", "p", "--run-tests", "--module", "screen", "--printer-output"]).testPrinterOutput).toBe(true);
+  });
+  it("rejects programs that cannot fit in standard DOS 3.3 BASIC memory", () => {
+    expect(() => verifyAppleDosProgramSize(0x9600 - 0x0801)).not.toThrow();
+    expect(() => verifyAppleDosProgramSize(40885)).toThrow(/Apple II program too large.*40885.*test modules/i);
   });
   it("accepts only a complete matching passing capture", () => {
     const capture = 'META CONTROL PROGRAM (M.C.P.) RUN FINISHED\nTESTS: 2\nPASSED: 2\nFAILED: 0\nASSERTIONS: 3\nFAILURES: 0\nFREE MEMORY: 100\n';

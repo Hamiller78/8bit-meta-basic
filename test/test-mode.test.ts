@@ -236,6 +236,17 @@ describe("Meta-BASIC test mode", () => {
     expect(output.lastIndexOf("LET COUNTER=0")).toBeLessThan(output.indexOf('PRINT "RUNNING Second...";'));
   });
 
+  it("generates independent labels for an inline function used in GLOBALS before multiple tests", () => {
+    const source = [
+      "inline function Fixture(Value)",
+      "local Result", "if Value then", "Result = 11", "else", "Result = 22", "end if", "return Result", "end function",
+      "globals", "Counter = Fixture(1)", "end globals",
+      "test First()", "assert_eq 11, Counter", "end test",
+      "test Second()", "assert_eq 11, Counter", "end test"
+    ].join("\n");
+    expect(() => compileSource(source, { filename: "fixture-labels.mbas", target: "spectrum", readability: 0, testMode: true })).not.toThrow();
+  });
+
   it("rejects GLOBALS blocks in normal builds and non-assignment GLOBALS contents", () => {
     expect(() => compileSource("globals\nScore = 0\nend globals\n", { filename: "normal-globals.mbas", target: "spectrum" })).toThrow(
       "GLOBALS blocks are only valid when testMode is enabled"

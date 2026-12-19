@@ -21,6 +21,7 @@ const project = option("--project", "language-tests/instruction-suite");
 const profile = option("--profile", "release");
 const model = option("--model", "apple2ee");
 const testScreenOutput = args.includes("--test-screen-output");
+const hidden = args.includes("--hidden");
 const absentFiles = args.flatMap((arg, index) => {
   if (arg !== "--absent-file") return [];
   if (!args[index + 1] || args[index + 1].startsWith("--")) throw new Error("--absent-file needs a value");
@@ -29,7 +30,7 @@ const absentFiles = args.flatMap((arg, index) => {
 const emptyFile = option("--empty-file", undefined);
 const timeoutMs = Number(option("--timeout", "120")) * 1000;
 if (!emulator || !diskTemplate || !appleCommander || !acceptedConfig || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-  throw new Error("Usage: node scripts/run-applewin-instruction-suite.mjs --emulator <exe> --disk <DOS 3.3 system disk> --applecommander <exe-or-jar> --accepted-config <ini> [--model apple2ee|apple2p] [--project <directory>] [--module <name>] [--profile debug|balanced|release] [--test-screen-output] [--absent-file <name>] [--empty-file <name>] [--timeout seconds]");
+  throw new Error("Usage: node scripts/run-applewin-instruction-suite.mjs --emulator <exe> --disk <DOS 3.3 system disk> --applecommander <exe-or-jar> --accepted-config <ini> [--model apple2ee|apple2p] [--project <directory>] [--module <name>] [--profile debug|balanced|release] [--test-screen-output] [--hidden] [--absent-file <name>] [--empty-file <name>] [--timeout seconds]");
 }
 if (!["debug", "balanced", "release"].includes(profile)) throw new Error("Unknown AppleWin build profile.");
 if (!["apple2ee", "apple2p"].includes(model)) throw new Error("AppleWin model must be apple2ee or apple2p.");
@@ -69,7 +70,7 @@ for (const file of modules) {
     if (emptyFile) runAppleCommander(appleCommander, ["-ptx", disk, emptyFile], { input: "" });
     await rm(capture, { force: true });
     await writeFile(config, `[Configuration]\nApple2 Type=17\nVersion=${acceptedVersion}\nNo-Slot clock=1\n[Configuration\\Slot 1]\nCard type=4\nPrinter Filename=${capture}\nAppend to printer file=0\nConvert Encoding=1\nFilter Unprintable=1\n`, "ascii");
-    child = spawn(resolve(emulator), ["-conf", config, "-d1", disk, "-s7", "empty", "-s1", "parallel", "-model", model, "-noreg", "-no-printscreen-dlg", "-clock-multiplier", "3.9"], { windowsHide: true, stdio: "ignore" });
+    child = spawn(resolve(emulator), ["-conf", config, "-d1", disk, "-s7", "empty", "-s1", "parallel", "-model", model, "-noreg", "-no-printscreen-dlg", "-clock-multiplier", "3.9"], { windowsHide: hidden, stdio: "ignore" });
     let spawnError;
     child.on("error", (error) => { spawnError = error; });
     const deadline = Date.now() + timeoutMs;

@@ -1,3 +1,32 @@
+uses "../source/functions.mbas"
+
+inline function ColorFixture(Value)
+    local Result
+    if Value then
+        Result = 11
+    else
+        Result = 88
+    end if
+    return Result
+end function
+
+globals
+    ScopedFixture = ColorFixture(1)
+end globals
+
+globals
+    ScopedFixture = ScopedFixture + 1
+end globals
+
+test ColorModuleFixtureFirst()
+    assert_eq 12, ScopedFixture
+    ScopedFixture = 99
+end test
+
+test ColorModuleFixtureResets()
+    assert_eq 12, ScopedFixture
+end test
+
 pen_colors RED, YELLOW, BLUE, GREEN
 
 test ScreenColours()

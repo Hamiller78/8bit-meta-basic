@@ -40,6 +40,13 @@ export function verifyAppleWinCapture(captured, expected) {
     Number.isFinite(field("ASSERTIONS")) && field("FAILURES") === 0 && Number.isFinite(field("FREE MEMORY"));
 }
 
+// A standard DOS 3.3 boot leaves Applesoft program and variables between
+// $0801 and $9600. Code alone cannot fit if it exceeds this range.
+export function verifyAppleDosProgramSize(bytes) {
+  const capacity = 0x9600 - 0x0801;
+  if (bytes > capacity) throw new Error(`Apple II program too large: The tokenized Apple II program is ${bytes} bytes, exceeding the ${capacity}-byte DOS 3.3 BASIC memory range shared with variables. Run smaller test modules or reduce the program size.`);
+}
+
 export async function launchAppleWin(options) {
   if (process.platform !== "win32") throw new Error("AppleWin launch currently supports Windows only.");
   const cwd = options.cwd ?? process.cwd();
@@ -73,6 +80,8 @@ export async function launchAppleWin(options) {
   run(["-u", disk, "HELLO"]);
   run(["-d", disk, "HELLO"]);
   run(["-bas", disk, "HELLO"], listing);
+  const tokenized = runAppleCommander(commander, ["-g", disk, "HELLO"], { cwd, javaPath: emulator.javaPath, encoding: null });
+  verifyAppleDosProgramSize(tokenized.length);
   await writeFile(ini, `[Configuration]\nApple2 Type=17\nVersion=${acceptedVersion}\nNo-Slot clock=1\n[Configuration\\Slot 1]\nCard type=4\nPrinter Filename=${printer}\nAppend to printer file=0\nConvert Encoding=1\nFilter Unprintable=1\n`, "ascii");
   if (options.restart) spawnSync("taskkill", ["/F", "/IM", basename(executable)], { cwd, stdio: "ignore", windowsHide: true });
   const child = spawn(executable, ["-conf", ini, "-d1", disk, "-s7", "empty", "-s1", "parallel", "-model", "apple2ee", "-noreg", "-no-printscreen-dlg", ...(options.testPrinterOutput ? ["-clock-multiplier", "3.9"] : [])], { cwd, detached: !options.testPrinterOutput, stdio: "ignore", windowsHide: options.hidden === true });

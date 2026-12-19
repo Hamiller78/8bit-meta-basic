@@ -20,7 +20,9 @@ const modules = [
 ];
 
 const cwd = process.cwd();
-const visible = process.argv.slice(2).includes("--visible");
+const argv = process.argv.slice(2);
+if (argv.includes("--hidden") && argv.includes("--visible")) throw new Error("Choose either --hidden or --visible.");
+const hidden = argv.includes("--hidden");
 const config = await loadToolConfiguration(cwd, "scripts/tools.local.json");
 const emulator = resolveTargetConfiguration(config, "vic20").emulator;
 const template = emulator.rs232OutputPath ?? "build/transfer/rs232/{profile}/{target}/{sourceName}.txt";
@@ -44,7 +46,7 @@ for (const moduleName of modules) {
     "--run-tests",
     "--profile", "release",
     "--printer-output",
-    ...(visible ? [] : ["--hidden"]),
+    ...(hidden ? ["--hidden"] : []),
     "--module", moduleName,
     "--restart",
     "--skip-build"

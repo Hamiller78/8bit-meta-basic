@@ -645,7 +645,7 @@ test AdditionWorks()
 end test
 ```
 
-`GLOBALS` blocks may contain assignment statements. The generated test runner replays those assignments before each test, so shared global fixture variables return to their declared initial values. This is explicit on purpose: globals outside a `GLOBALS` block are left alone.
+`GLOBALS` blocks may contain assignment statements. Before each test, the generated runner executes only the `GLOBALS` assignments declared in the same source module as that test. Multiple blocks and assignments in that module run in their written order; if a variable is assigned more than once, the last assignment determines its initial value. Blocks in other modules do not apply, even when those modules are included or imported. This rule is the same in a combined runner and when running modules separately. Globals not assigned by the test module's `GLOBALS` are left alone. Unit tests must not depend on state left by another test; declare the fixture values each test needs. For setup unique to one test, assign values at the beginning of that `TEST`.
 
 `TEST Name()` takes no parameters and returns no value. It may declare `LOCAL` variables, use normal statements, and call normal `FUNCTION`s.
 

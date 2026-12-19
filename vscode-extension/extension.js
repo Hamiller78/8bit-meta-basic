@@ -145,6 +145,18 @@ async function selectProjectDestination(defaultName) {
   return path.join(parents[0].fsPath, name);
 }
 
+async function selectExampleDestination(defaultName) {
+  const selected = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: "Select project folder", title: "Select an empty project folder, or a parent folder for a new project" });
+  if (!selected?.length) return undefined;
+  const folder = selected[0].fsPath;
+  if ((await fs.promises.readdir(folder)).length === 0) return { destination: folder, useEmptyFolder: true };
+  const name = await vscode.window.showInputBox({ prompt: `The selected folder is not empty. Name a new project folder inside ${folder}`, value: defaultName, validateInput: projectNameError });
+  if (name === undefined) return undefined;
+  const error = projectNameError(name);
+  if (error) throw new Error(error);
+  return { destination: path.join(folder, name), useEmptyFolder: false };
+}
+
 async function offerOpenProject(projectPath, message) {
   const action = await vscode.window.showInformationMessage(message, "Open Project");
   if (action === "Open Project") await vscode.commands.executeCommand("vscode.openFolder", vscode.Uri.file(projectPath));
@@ -193,9 +205,10 @@ async function createFromExample(context) {
     if (!examples.length) throw new Error(`No bundled examples were found at ${examplesRoot}.`);
     const example = await vscode.window.showQuickPick(examples, { placeHolder: "Select an example to copy into a new project" });
     if (!example) return;
-    destination = await selectProjectDestination(example.label);
-    if (!destination) return;
-    await copyExample(example, destination, toolRoot);
+    const selection = await selectExampleDestination(example.label);
+    if (!selection) return;
+    ({ destination } = selection);
+    await copyExample(example, destination, toolRoot, { useEmptyFolder: selection.useEmptyFolder });
     await offerOpenProject(destination, `Created project from ${example.label} at ${destination}.`);
   } catch (error) {
     vscode.window.showErrorMessage(`Could not copy MetaBASIC example${destination ? ` to ${destination}` : ""}: ${error.message}`);
@@ -339,7 +352,10 @@ function toolInvocation(options, projectPath, config, profile, toolRoot, context
     }
   }
 
-  if (options.testResults) args.push("--timeout", String(config.get("testTimeoutSeconds", 180)));
+  if (options.testResults) {
+    args.push("--timeout", String(config.get("testTimeoutSeconds", 180)));
+    if (config.get("hideTestEmulators", false)) args.push("--hidden");
+  }
 
   if (options.launch && !options.testResults && options.emulatorType !== "jkcemu" && config.get("restartEmulators", true)) {
     args.push("--restart");

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 const { listExamples, copyExample, projectNameError } = require("../vscode-extension/examples.js") as {
   listExamples: (root: string) => Promise<Array<{ label: string; kind: string; source: string }>>;
-  copyExample: (example: { label: string; kind: string; source: string }, destination: string) => Promise<void>;
+  copyExample: (example: { label: string; kind: string; source: string }, destination: string, toolRoot?: string, options?: { useEmptyFolder?: boolean }) => Promise<void>;
   projectNameError: (name: string) => string | undefined;
 };
 
@@ -45,6 +45,16 @@ describe("extension example projects", () => {
       await expect(access(join(destination, "metabasic-tools.json"))).rejects.toThrow();
       await expect(copyExample(example, destination)).rejects.toThrow();
       expect(await readFile(join(destination, "source", "main.mbas"), "utf8")).toContain("READY");
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it("refuses to merge an example into a folder that is not empty", async () => {
+    const root = await mkdtemp(join(tmpdir(), "metabasic-existing-example-"));
+    try {
+      await writeFile(join(root, "keep.txt"), "untouched");
+      const example = (await listExamples(resolve("examples"))).find((entry) => entry.label === "colors")!;
+      await expect(copyExample(example, root, resolve("."), { useEmptyFolder: true })).rejects.toThrow("no longer empty");
+      expect(await readFile(join(root, "keep.txt"), "utf8")).toBe("untouched");
     } finally { await rm(root, { recursive: true, force: true }); }
   });
 

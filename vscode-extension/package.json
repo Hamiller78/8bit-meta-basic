@@ -143,6 +143,11 @@
           "default": false,
           "description": "Mirror generated test-runner output when building tests. Launch Tests always captures output to verify results."
         },
+        "metabasic.hideTestEmulators": {
+          "type": "boolean",
+          "default": false,
+          "description": "Request hidden emulator windows when running tests. Window hiding depends on the emulator and operating system."
+        },
         "metabasic.testTimeoutSeconds": {
           "type": "number",
           "minimum": 1,

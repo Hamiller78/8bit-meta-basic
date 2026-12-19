@@ -69,8 +69,14 @@ With `--printer-output`, the launcher waits for a complete summary, verifies the
 selected test count and failures, and stops its emulator process. The capture and
 disk remain in the launch directory. `--timeout` specifies the deadline in seconds
 (default 180). Without capture, test launches remain open for inspection. The
-complete instruction suite can exceed Apple II memory, so use the per-module
-orchestrator below for full conformance runs.
+launcher checks the tokenized program against the standard DOS 3.3 Applesoft
+memory range before starting AppleWin; fitting the program alone does not ensure
+that variables will fit at runtime. For project-wide test runs, `run-project-tests.mjs` runs separate test modules
+across all targets, keeps separate captures, and checks their test identities
+against the project source. A module that still does not fit is reported as
+unverified. The complete instruction suite can
+also exceed Apple II memory; use the per-module orchestrator below for full
+conformance runs.
 
 The experimental Apple II instruction-suite runner has been checked with AppleWin
 1.32.1.0 and both native AppleCommander 16.0 and AppleCommander 1.8.0 with Java 17.
@@ -83,7 +89,7 @@ acceptance of the installed version's license:
 npm run test:language:apple2 -- --emulator <AppleWin-x64.exe> --disk <DOS-system.dsk> --applecommander <AppleCommander.exe-or.jar> --accepted-config <applewin.ini>
 ```
 
-Use `--module screen` to select one module, `--profile debug` to select the debug
+Use `--hidden` to request a hidden AppleWin window, `--module screen` to select one module, `--profile debug` to select the debug
 profile, `--model apple2p` to select the Apple II Plus instead of the default
 enhanced IIe, `--test-screen-output` to execute screen output during tests, and
 `--timeout 120` to change its deadline in seconds. Use `--test-screen-output`

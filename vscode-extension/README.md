@@ -36,8 +36,10 @@ New Project asks for a parent folder and a new project name, then creates the
 standard source, test, and configuration files. New Module adds source and test
 files to the active project; add `USES` declarations where required. Create Project
 from Example lists bundled single-file examples and projects and copies the
-selection to a new folder. Flat multi-file examples are adapted to the conventional
-`source/` layout. Existing destination folders are not overwritten. If a copy or
+selection to an empty folder, or creates a named subfolder when the selected parent
+is not empty. Flat multi-file examples are adapted to the conventional `source/`
+layout. Existing files are not overwritten. After creation, choose **Open Project**
+from the notification to switch to it. If a copy or
 scaffold fails partway through, the new folder may contain partial output.
 
 New projects and copies of examples also include `AGENTS.md`, an application
@@ -87,7 +89,7 @@ Build artifacts are written below the open project folder, for example:
 <workspace-folder>/build/debug/spectrum/<project-name>.bas
 ```
 
-`MetaBASIC: Launch Tests` builds and runs the tests on each selected configured computer, one at a time. The MetaBASIC output channel reports PASS, FAIL, or UNVERIFIED for each computer, with test and assertion counts and the location of the saved capture. A run is verified only when its fresh capture has a completion banner and a complete summary matching the generated test count. A missing capture, incomplete summary, launch error, or timeout is reported as unverified. Captures and build products are kept in the project's `build/test-runs/` directory. The command stops the emulator processes it starts; it does not restart existing emulators. Configured transfer paths are used for capturing and can be shared with other runs, so avoid running tests concurrently against the same paths.
+`MetaBASIC: Launch Tests` builds and runs the tests on each selected configured computer, one at a time. The MetaBASIC output channel reports PASS, FAIL, or UNVERIFIED for each computer, with test and assertion counts and the location of the saved capture. A run is verified only when its fresh capture has a completion banner and a complete summary matching the generated test count. A missing capture, incomplete summary, launch error, or timeout is reported as unverified. Captures and build products are kept in the project's `build/test-runs/` directory. The command stops the emulator processes it starts; it does not restart existing emulators. To reduce memory use on each computer, the command runs multiple test files by module, keeps separate captures, and verifies that all original tests were covered. Each module includes its own test files and all project source. `GLOBALS` fixtures apply only to tests in their own module, whether runs are combined or separate; helpers from other test modules are not included. Keep fixtures and their tests together in the same test module; reusable application helpers can live in project source. Tests defined in shared source files may run more than once; such a result is reported as unverified rather than counted as a pass. Configured transfer paths are used for capturing and can be shared with other runs, so avoid running tests concurrently against the same paths.
 
 When a build command fails because of a MetaBASIC source error, the extension parses compiler output and adds entries to VS Code's Problems panel. Selecting a problem jumps to the reported `.mbas` source location.
 
@@ -165,6 +167,7 @@ When no tool configuration is found, launch commands report the shared path they
 - `metabasic.restartEmulators`: whether launch commands request an emulator restart. KC 85 uses isolated JKCEMU sessions and does not support this option.
 - `metabasic.mirrorTestOutput`: whether build test commands mirror test output. Launch Tests always captures output.
 - `metabasic.testOutputDevice`: `target-default`, `printer`, `text-printer`, `shared-drive`, or `rs232` for test output. Device overrides must be supported by the selected computer; use `target-default` for KC 85 and Agon.
+- `metabasic.hideTestEmulators`: request hidden emulator windows during Launch Tests (default `false`; actual hiding depends on the emulator and host).
 - `metabasic.testTimeoutSeconds`: maximum time to build, launch, and receive a complete test capture per computer (default 180 seconds).
 - `metabasic.atariEmulator`: restrict all-computer launches to `altirra`, `atari800`, or `auto` (prefer Altirra); `all` includes both when configured. The named-computer picker is independent of this setting.
 

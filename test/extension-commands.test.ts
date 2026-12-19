@@ -194,6 +194,17 @@ describe("VS Code command integration", () => {
     expect(JSON.parse(readFileSync(join(h.project, "colors-copy", "metabasic.json"), "utf8")).files).toEqual(["source/colors.mbas"]);
   });
 
+  it("copies an example directly into a selected empty folder", async () => {
+    const h = harness();
+    const destination = join(h.project, "narf-test");
+    mkdirSync(destination);
+    h.select("narf2"); h.choosePaths(destination);
+    await h.handlers["metabasic.copyExample"]();
+    expect(readFileSync(join(destination, "source", "main.mbas"), "utf8")).toBe(readFileSync(resolve("examples/narf2/source/main.mbas"), "utf8"));
+    expect(JSON.parse(readFileSync(join(destination, "metabasic.json"), "utf8")).files).toContain("source/main.mbas");
+    expect(h.messages.at(-1)).toContain(`Created project from narf2 at ${destination}`);
+  });
+
   it("refuses an existing project folder and rejects path traversal", async () => {
     const h = harness();
     mkdirSync(join(h.project, "existing"));
@@ -242,6 +253,15 @@ describe("VS Code command integration", () => {
     expect(basename(h.calls[1][0])).toBe("run-project-tests.mjs");
     expect(h.calls[1]).toContain("--run-tests"); expect(h.calls[1]).toContain("--printer-output");
     expect(h.calls[1]).not.toContain("--restart");
+    expect(h.calls[1]).not.toContain("--hidden");
+  });
+
+  it("passes the optional hidden-emulators setting only to test launches", async () => {
+    const h = harness({ hideTestEmulators: true });
+    await h.handlers["metabasic.launchProject"]();
+    await h.handlers["metabasic.launchTests"]();
+    expect(h.calls[0]).not.toContain("--hidden");
+    expect(h.calls[1]).toContain("--hidden");
   });
 
   it("launches all configured computers by default without the obsolete Atari option", async () => {

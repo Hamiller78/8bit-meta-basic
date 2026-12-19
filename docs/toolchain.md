@@ -232,6 +232,21 @@ physical transport setup and capture paths belong in the
 [Run MetaBASIC emulator tests](../skills/run-metabasic-tests/SKILL.md) for waiting
 and result acceptance.
 
+The `node scripts/run-project-tests.mjs --project <directory>` command runs
+selected configured computers with visible emulator windows by default. Add
+`--hidden` to request hidden windows; support depends on the emulator and host.
+When a project has multiple test modules, the runner executes them separately to
+reduce target RAM pressure, retains each capture, and verifies test identities
+and totals. Pass `--combined` to request one runner for all test modules when it
+fits in target memory. Each module includes its selected test files and all project source
+files; helpers and data from other test files are not included. `GLOBALS` fixtures
+apply only to tests in their own module in both combined and separate runners.
+Keep fixtures and the tests that depend on them together in the same test module;
+put reusable application helpers in project source.
+Tests defined in shared source files may run more than once; duplicated or missing test
+definitions are reported as unverified. A single module may still exceed available
+memory and require further splitting.
+
 ## Language conformance suite
 
 For experimental Apple II instruction-suite runs, see the [AppleWin setup](running-programs.md#apple-ii--applewin).
@@ -254,8 +269,9 @@ entry points are:
 
 Individual launch aliases accept options such as `--module strings`, `--restart`,
 and `--hidden` after npm's `--`. The VIC-20 orchestrator has its own fixed module
-list and timeout and requests hidden windows by default; use `-- --visible` to see
-them. It does not forward arbitrary launch options. Other named configurations can use
+list and timeout and shows emulator windows by default; use `-- --hidden` to
+request hidden windows. The older `-- --visible` option remains accepted. It does
+not forward arbitrary launch options. Other named configurations can use
 the generic launcher with the suite's `--project`. Required development coverage
 is owned by [Add a MetaBASIC feature](../skills/add-metabasic-feature/SKILL.md), and
 execution by [Run MetaBASIC emulator tests](../skills/run-metabasic-tests/SKILL.md).

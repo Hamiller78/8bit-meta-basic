@@ -445,6 +445,11 @@ Emulator setup and capture locations belong in the [running guide](running-progr
 
 The test supplies a known input to the dice function, so it checks the same outcome on different machines. The [test reference](language-reference.md#test-mode) defines assertions, fixtures, and runtime-input controls, including calls made through helpers. Use logical output assertions for presentation logic, or actual display checks when rendered screen cells are the behavior being tested.
 
+Put `GLOBALS` fixture assignments in the same test module as the tests that need
+them. They run before every test in that module; another module can set the same
+application global to a different value. This works the same whether modules are
+run together or separately.
+
 ## Common mistakes
 
 | Mistake | Meta-BASIC form |

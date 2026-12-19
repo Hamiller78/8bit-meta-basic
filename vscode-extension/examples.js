@@ -30,9 +30,13 @@ async function listExamples(root) {
   return examples.sort((a, b) => a.label.localeCompare(b.label));
 }
 
-async function copyExample(example, destination, toolRoot = path.resolve(__dirname, "..")) {
-  // Refuse existing folders, including empty ones, before creating anything.
-  await fs.mkdir(destination);
+async function copyExample(example, destination, toolRoot = path.resolve(__dirname, ".."), { useEmptyFolder = false } = {}) {
+  if (useEmptyFolder) {
+    // Never merge into a folder containing existing user files.
+    if ((await fs.readdir(destination)).length) throw new Error("The selected project folder is no longer empty. Choose an empty folder or create a new one.");
+  } else {
+    await fs.mkdir(destination);
+  }
   if (example.kind === "source") {
     await fs.mkdir(path.join(destination, "source"));
     const name = path.basename(example.source);

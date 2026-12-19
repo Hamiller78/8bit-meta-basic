@@ -62,7 +62,9 @@ an unbreakable long string literal, still produce a diagnostic.
   byte-output routine, with per-item text conversion and busy-handshake polling.
 - `src/test-runner-lowering.ts` builds the generated MCP test runner and assertion support when test mode is enabled.
   Per-test result accounting and pass/fail reporting share one routine; its test
-  counter identifies failures for the final summary.
+  counter identifies failures for the final summary. Fixture assignments are grouped
+  by source module and freshly lowered before each test from that module, so combined
+  and module-selected runners apply the same fixture blocks.
 - `src/targets/*.ts` render and lower target-specific details for Spectrum, Atari 800XL, C64, VIC-20, Agon Light, Amstrad CPC, and the experimental KC 85/3 backend.
 - `src/targets/inkey-lowering.ts` buffers nonblocking keyboard reads for dialects using `INKEY$`; `safe-dispatch.ts` expands computed dispatch where out-of-range native selectors are unsafe.
 - The KC 85 backend installs a CTC interrupt counter only for programs that read `JIFFIES()` and snapshots it consistently; blocking beeps in those programs use the separate sound channel.

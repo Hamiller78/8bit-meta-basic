@@ -51,7 +51,7 @@ export interface TestRunnerLowerOptions {
   readonly printerOutput?: boolean;
   readonly outputDevice?: DeviceKind;
   readonly uppercaseNames?: boolean;
-  readonly globalResetInstructions?: readonly Instruction[];
+  readonly globalResetInstructions?: (test: Extract<Statement, { kind: "test" }>) => readonly Instruction[];
   readonly runtimeResetInstructions?: readonly Instruction[];
 }
 
@@ -87,7 +87,7 @@ export function lowerTestRunner(
     if (assertionHelpers.assertBeep) instructions.push({ kind: "let", name: options.beepState?.present ?? "MBBSET", expression: numberExpression(0, test.location), location: test.location });
     instructions.push(...cloneInstructions(options.runtimeResetInstructions ?? []));
     instructions.push(...testCaptureResetLets(test));
-    instructions.push(...cloneInstructions(options.globalResetInstructions ?? []));
+    instructions.push(...(options.globalResetInstructions?.(test) ?? []));
     instructions.push({ kind: "let", name: testStartFailuresName, expression: identifierExpression(assertionFailedName, test.location), location: test.location });
     emitRunnerPrint(instructions, nextInternalLabel, [stringExpression(`RUNNING ${displayTestName(test.name, options)}...`, test.location)], true, test.location, options);
     instructions.push({ kind: "gosub", label: test.implementation.entryLabel, location: test.location });

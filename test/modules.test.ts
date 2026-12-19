@@ -19,6 +19,36 @@ function validate(files: Record<string, string>): void {
   validateModuleAccess(program(files), targetEnvironments.c64);
 }
 
+describe("module-scoped test fixtures", () => {
+  it("resets only the current test module before each test, in fixture order", () => {
+    const ast = program({
+      "state.mbas": "shared = 0\nglobals\nshared = 44\nend globals\n",
+      "first.mbas": 'uses "state.mbas"\nglobals\nshared = 11\nend globals\nglobals\nshared = shared + 1\nend globals\ntest First()\nassert_eq 12, shared\nshared = 99\nend test\ntest FirstAgain()\nassert_eq 12, shared\nend test\n',
+      "second.mbas": 'uses "state.mbas"\nglobals\nshared = 22\nend globals\ntest Second()\nassert_eq 22, shared\nend test\n',
+      "empty.mbas": 'uses "state.mbas"\ntest NoFixture()\nshared = 33\nassert_eq 33, shared\nend test\n'
+    });
+    const output = compileProgram(ast, { filename: "state.mbas", target: "spectrum", readability: 2, testMode: true });
+    const parts = output.split(/PRINT "RUNNING (?:First|FirstAgain|Second|NoFixture)\.\.\.";/u);
+    expect(parts).toHaveLength(5);
+    expect(parts[0]).toMatch(/LET SHARED=11/);
+    expect(parts[0]).toMatch(/LET SHARED=SHARED \+ 1/);
+    expect(parts[0]).not.toMatch(/LET SHARED=(?:22|44)/);
+    expect(parts[1]).toMatch(/LET SHARED=11/);
+    expect(parts[1]).not.toMatch(/LET SHARED=22/);
+    expect(parts[2]).toMatch(/LET SHARED=22/);
+    expect(parts[2]).not.toMatch(/LET SHARED=11/);
+    expect(parts[3]).not.toMatch(/LET SHARED=(?:11|22)/);
+    expect(output).not.toMatch(/LET SHARED=44/);
+    for (const [module, expected, excluded] of [["first.mbas", 11, 22], ["second.mbas", 22, 11]] as const) {
+      const split = { sourceFiles: ast.sourceFiles?.filter((file) => file.endsWith("state.mbas") || file.endsWith(module)), statements: ast.statements.filter((statement) => statement.location.filename.endsWith("state.mbas") || statement.location.filename.endsWith(module)) };
+      const single = compileProgram(split, { filename: "state.mbas", target: "spectrum", readability: 2, testMode: true });
+      expect(single).toContain(`LET SHARED=${expected}`);
+      expect(single).not.toContain(`LET SHARED=${excluded}`);
+      expect(single).not.toContain("LET SHARED=44");
+    }
+  });
+});
+
 describe("HOT_MODULE layout hint", () => {
   it("parses a case-insensitive standalone directive", () => {
     expect(parseSource("hot_module\n", "main.mbas").statements[0]).toMatchObject({ kind: "hot-module" });

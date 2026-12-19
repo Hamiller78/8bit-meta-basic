@@ -1,5 +1,7 @@
 hot_module
 
+ScopedFixture = 0
+
 function AddValues(Left, Right)
     return Left + Right
 end function

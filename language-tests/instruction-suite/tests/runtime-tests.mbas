@@ -1,3 +1,18 @@
+uses "../source/functions.mbas"
+
+globals
+    ScopedFixture = 22
+end globals
+
+test RuntimeModuleFixtureFirst()
+    assert_eq 22, ScopedFixture
+    ScopedFixture = 99
+end test
+
+test RuntimeModuleFixtureResets()
+    assert_eq 22, ScopedFixture
+end test
+
 test KeyboardGameDirections()
     ' The current targets other than Spectrum use cursor keys for game events.
     if TEXT_COLUMNS <> 32 then
