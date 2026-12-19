@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, basename } from "node:path";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const realRequire = createRequire(import.meta.url);
 const temporary: string[] = [];
@@ -34,11 +34,18 @@ function harness(settings: Record<string, unknown> = {}) {
   let selectedMany: string[] = [];
   let dialogResults: Array<string | undefined> = [];
   let prepareApple = false;
+  let dashboardMessage: ((message: unknown) => Promise<void>) | undefined;
+  let dashboardState: Record<string, unknown> = {};
+  const pendingTests: EventEmitter[] = [];
   const vscode = {
     window: {
       activeTextEditor: undefined,
       createOutputChannel: () => output,
-      createWebviewPanel: () => {
+      createWebviewPanel: (kind: string) => {
+        if (kind === "metabasic.projectDashboard") return {
+          webview: { html: "", postMessage: async (state: Record<string, unknown>) => { dashboardState = state; return true; }, onDidReceiveMessage: (callback: (message: unknown) => Promise<void>) => { dashboardMessage = callback; return { dispose() {} }; } },
+          onDidDispose: () => ({ dispose() {} })
+        };
         let disposed: () => void = () => {};
         const selectedPaths: Array<{ index: number; value: string }> = [];
         const panel = {
@@ -80,6 +87,7 @@ function harness(settings: Record<string, unknown> = {}) {
     workspace: {
       workspaceFolders: [{ name: "external-project", uri }],
       textDocuments: [] as Array<{ uri: { fsPath: string }; isDirty: boolean }>,
+      saveAll: async () => true,
       openTextDocument: async (filename: string) => ({ uri: { fsPath: filename } }),
       getWorkspaceFolder: () => undefined,
       getConfiguration: () => ({ get: (name: string, fallback: unknown) => name === "toolRoot" ? root : settings[name] ?? fallback })
@@ -92,21 +100,78 @@ function harness(settings: Record<string, unknown> = {}) {
     environments.push(options.env);
     const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter };
     child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
-    queueMicrotask(() => child.emit("close", 0, null));
+    if (settings.deferTests && args.some((part) => part.endsWith("run-project-tests.mjs"))) pendingTests.push(child);
+    else queueMicrotask(() => child.emit("close", 0, null));
     return child;
   } };
   const extension = { exports: {} as { activate: (context: unknown) => void } };
   const extensionPath = resolve("vscode-extension");
   const source = readFileSync(join(extensionPath, "extension.js"), "utf8");
   runInNewContext(source, {
-    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : id === "./java-check" ? realRequire(resolve("vscode-extension/java-check.js")) : id === "./tool-setup-view" ? realRequire(resolve("vscode-extension/tool-setup-view.js")) : id === "./applewin-setup" ? { prepareAppleWin: async () => join(globalStorage, "applewin", "setup", "applewin.ini") } : realRequire(id),
+    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./project-dashboard" ? realRequire(resolve("vscode-extension/project-dashboard.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : id === "./java-check" ? realRequire(resolve("vscode-extension/java-check.js")) : id === "./tool-setup-view" ? realRequire(resolve("vscode-extension/tool-setup-view.js")) : id === "./applewin-setup" ? { prepareAppleWin: async () => join(globalStorage, "applewin", "setup", "applewin.ini") } : realRequire(id),
     module: extension, exports: extension.exports, process, console, __dirname: extensionPath
   }, { filename: join(extensionPath, "extension.js") });
   extension.exports.activate({ extensionPath, globalStorageUri: { fsPath: globalStorage }, subscriptions: [] });
-  return { project, globalStorage, calls, environments, handlers, messages, vscode, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; }, prepareApple: () => { prepareApple = true; } };
+  return { project, globalStorage, calls, environments, handlers, messages, vscode, pendingTests, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; }, prepareApple: () => { prepareApple = true; }, dashboardState: () => dashboardState, sendDashboard: async (message: unknown) => { if (!dashboardMessage) throw new Error("dashboard not open"); await dashboardMessage(message); } };
 }
 
 describe("VS Code command integration", () => {
+  it.each([{ configured: undefined, expected: 4 }, { configured: 6, expected: 6 }])("uses $expected concurrent test slots when configured as $configured", async ({ configured, expected }) => {
+    const h = harness({ deferTests: true, ...(configured === undefined ? {} : { maxParallelTests: configured }) });
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");
+    const targetNames = ["agon", "cpc", "apple2", "kc85", "c64", "spectrum"];
+    const tool = join(h.project, "converter.exe");
+    const spectrumTool = join(h.project, "spectrum-converter.exe");
+    writeFileSync(tool, ""); writeFileSync(spectrumTool, "");
+    const targetConfigurations: Record<string, unknown> = {};
+    for (const [index, target] of targetNames.entries()) {
+      const executable = join(h.project, `emulator-${index}.exe`);
+      writeFileSync(executable, "");
+      targetConfigurations[target] = { compilerTarget: target, emulator: { type: `test-${index}`, path: executable } };
+    }
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targets: { c64: { tools: [{ name: "petcat", path: tool }] }, spectrum: { tools: [{ name: "bas2tap", path: spectrumTool }] } }, targetConfigurations }));
+    await h.handlers["metabasic.projectDashboard"]();
+    const run = h.sendDashboard({ command: "all" });
+    await vi.waitFor(() => expect(h.pendingTests.length).toBe(expected));
+    for (const child of h.pendingTests.splice(0)) child.emit("close", 0, null);
+    if (expected < 6) {
+      await vi.waitFor(() => expect(h.pendingTests.length).toBe(6 - expected));
+      for (const child of h.pendingTests.splice(0)) child.emit("close", 0, null);
+    }
+    await run;
+  });
+  it("runs dashboard stages for configured computers and marks changed inputs stale", async () => {
+    const h = harness();
+    const executable = join(h.project, "emulator.exe");
+    const converter = join(h.project, "petcat.exe");
+    writeFileSync(executable, ""); writeFileSync(converter, "");
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targets: { c64: { tools: [{ name: "petcat", path: converter }] } }, targetConfigurations: { c64: { compilerTarget: "c64", emulator: { type: "vice", path: executable } } } }));
+    await h.handlers["metabasic.projectDashboard"]();
+    await h.sendDashboard({ command: "run", name: "c64", stage: "prepare" });
+    expect(h.calls.at(-1)?.some((part) => part.endsWith("build-target.mjs"))).toBe(true);
+    expect(h.calls.at(-1)).not.toContain("--no-tools");
+    let rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows[0].stages.prepare.text).toBe("✓ Passed");
+    await h.sendDashboard({ command: "run", name: "c64", stage: "tests" });
+    expect(h.calls.at(-1)?.some((part) => part.endsWith("run-project-tests.mjs"))).toBe(true);
+    expect(h.calls.at(-1)).toContain("--target-configuration");
+    await h.sendDashboard({ command: "run", name: "c64", stage: "launch" });
+    expect(h.calls.at(-1)?.some((part) => part.endsWith("launch-target.mjs"))).toBe(true);
+    expect(h.calls.at(-1)).toContain("c64");
+    rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows[0].stages.launch.text).toBe("✓ Started");
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Changed()\nend test\n");
+    await h.sendDashboard({ command: "refresh" });
+    rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows[0].stages.prepare.text).toBe("⚠ Stale");
+    expect(rows[0].stages.tests.text).toBe("⚠ Stale");
+    const previousCalls = h.calls.length;
+    await h.sendDashboard({ command: "run", name: "c64", stage: "tests" });
+    expect(h.calls).toHaveLength(previousCalls + 2);
+    expect(h.calls.at(-2)?.some((part) => part.endsWith("build-target.mjs"))).toBe(true);
+    expect(h.calls.at(-1)?.some((part) => part.endsWith("run-project-tests.mjs"))).toBe(true);
+  });
   it("creates a portable tool template and stores selected emulator paths", async () => {
     const h = harness();
     rmSync(join(h.project, "metabasic-tools.json"));

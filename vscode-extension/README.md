@@ -23,6 +23,7 @@ Current commands:
 - `MetaBASIC: New Module...`
 - `MetaBASIC: Create Project from Example...`
 - `MetaBASIC: Configure Tools...`
+- `MetaBASIC: Build and Test Project...`
 - `MetaBASIC: Build Project`
 - `MetaBASIC: Build Target...`
 - `MetaBASIC: Deploy Project`
@@ -31,6 +32,28 @@ Current commands:
 - `MetaBASIC: Launch Project`
 - `MetaBASIC: Launch Target...`
 - `MetaBASIC: Launch Tests`
+
+**Build and Test Project** opens a grid of deploy-ready computers from the active
+tool configuration. A computer appears when its emulator, required packaging tools,
+and required launch files are configured and exist. Configure Tools and refresh to
+add others. This is a configuration check, not a guarantee that a tool or emulator
+will run successfully. No target selection is stored in the project.
+
+Select **Build BASIC**, **Prepare**, **Launch**, or **Tests** in a row to rerun
+that action. Prepare includes the target's tokenization and packaging steps;
+launching starts the emulator but does not verify the program. Tests execute the
+project's test modules and verify their captures. The action rebuilds its required
+inputs before running. **Run all tests** prepares the displayed computers, then
+tests up to four independent computers at once by default. Runs sharing an emulator,
+target, executable, capture path, virtual drive or serial port remain sequential.
+Set `metabasic.maxParallelTests` to any positive integer to change the limit. Test modules
+within a computer still run sequentially. If the project contains no tests it only
+prepares the computers. It does not
+launch the regular application. Results and details remain available while the
+panel is open. They are marked stale when project files or relevant settings change,
+including unsaved editor changes. Output and diagnostics remain available in the
+MetaBASIC output channel and Problems panel. Test emulator visibility follows the
+`metabasic.hideTestEmulators` setting.
 
 New Project asks for a parent folder and a new project name, then creates the
 standard source, test, and configuration files. New Module adds source and test

@@ -24,6 +24,7 @@
     "onCommand:metabasic.newModule",
     "onCommand:metabasic.copyExample",
     "onCommand:metabasic.configureTools",
+    "onCommand:metabasic.projectDashboard",
     "onCommand:metabasic.buildProject",
     "onCommand:metabasic.buildTarget",
     "onCommand:metabasic.deployProject",
@@ -71,6 +72,10 @@
       {
         "command": "metabasic.configureTools",
         "title": "MetaBASIC: Configure Tools..."
+      },
+      {
+        "command": "metabasic.projectDashboard",
+        "title": "MetaBASIC: Build and Test Project..."
       },
       {
         "command": "metabasic.buildProject",
@@ -153,6 +158,12 @@
           "minimum": 1,
           "default": 180,
           "description": "Maximum time in seconds to build and capture each native test run."
+        },
+        "metabasic.maxParallelTests": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 4,
+          "description": "Maximum number of independent computers tested at once by Build and Test Project. Runs sharing emulator or capture resources remain sequential."
         },
         "metabasic.testOutputDevice": {
           "type": "string",

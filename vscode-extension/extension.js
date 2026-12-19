@@ -8,6 +8,7 @@ const { setupChoices, loadSetup, saveSetup, findAppleWinSystemDisk } = require("
 const { renderToolSetup } = require("./tool-setup-view");
 const { checkJava } = require("./java-check");
 const { prepareAppleWin } = require("./applewin-setup");
+const { readyComputers, projectRevision, hasProjectTests, testResources, runCompatible, renderDashboard } = require("./project-dashboard");
 
 const output = vscode.window.createOutputChannel("MetaBASIC");
 const diagnostics = createMetaBasicDiagnostics(output);
@@ -30,6 +31,7 @@ function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.newModule", () => newModule(context)));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.copyExample", () => createFromExample(context)));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.configureTools", () => configureTools(context)));
+  context.subscriptions.push(vscode.commands.registerCommand("metabasic.projectDashboard", () => projectDashboard(context)));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.buildProject", () => runProjectCommand(context, { action: "Build Project", script: "scripts/build-all.mjs", skipExternalTools: true })));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.buildTarget", () => buildTarget(context, { skipExternalTools: true })));
   context.subscriptions.push(vscode.commands.registerCommand("metabasic.deployProject", () => runProjectCommand(context, { action: "Deploy Project", script: "scripts/build-all.mjs", forceExternalTools: true })));
@@ -41,6 +43,176 @@ function activate(context) {
 }
 
 function deactivate() {}
+
+async function projectDashboard(context) {
+  const folder = pickWorkspaceFolder();
+  if (!folder) { vscode.window.showErrorMessage("Open a MetaBASIC project folder first."); return; }
+  const projectPath = folder.uri.fsPath;
+  const toolRoot = resolveToolRoot(context);
+  const panel = vscode.window.createWebviewPanel("metabasic.projectDashboard", "MetaBASIC: Build and Test Project", vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true });
+  panel.webview.html = renderDashboard();
+  let busy = false;
+  let alive = true;
+  let progress = "";
+  const activeStages = new Map();
+  let detail;
+  const results = new Map();
+  panel.onDidDispose(() => { alive = false; });
+
+  function isProjectDocument(document) {
+    const file = document.uri?.fsPath;
+    if (!file) return false;
+    const relative = path.relative(projectPath, file);
+    return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  }
+
+  function current() {
+    const config = vscode.workspace.getConfiguration("metabasic", folder.uri);
+    const configPath = resolveToolConfig(projectPath, config, context) ?? sharedToolConfigPath(context);
+    const profile = config.get("profile", "debug");
+    const settings = { profile, testTimeoutSeconds: config.get("testTimeoutSeconds", 180), hideTestEmulators: config.get("hideTestEmulators", false), testOutputDevice: config.get("testOutputDevice", "target-default"), maxParallelTests: config.get("maxParallelTests", 4), toolRoot };
+    const template = JSON.parse(fs.readFileSync(path.join(toolRoot, "scripts", "tools.example.json"), "utf8"));
+    const tools = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, "utf8")) : {};
+    const rows = readyComputers(tools, template, projectPath);
+    const { maxParallelTests: _parallelism, ...revisionSettings } = settings;
+    const revision = projectRevision(projectPath, configPath, revisionSettings);
+    return { rows, revision, configPath, settings, tools, hasTests: hasProjectTests(projectPath) };
+  }
+
+  function state(snapshot) {
+    const dirty = (vscode.workspace.textDocuments ?? []).some((document) => document.isDirty && (isProjectDocument(document) || path.resolve(document.uri.fsPath) === path.resolve(snapshot.configPath)));
+    return snapshot.rows.map((row) => {
+      const stages = {};
+      for (const stage of ["basic", "prepare", "launch", "tests"]) {
+        const result = results.get(`${row.name}:${stage}`);
+        if (!result) continue;
+        const stale = dirty || result.revision !== snapshot.revision;
+        stages[stage] = { text: stale ? "⚠ Stale" : result.ok ? (stage === "launch" ? "✓ Started" : "✓ Passed") : "✗ Failed", detail: stale ? "Project inputs or settings changed since this result." : result.detail };
+      }
+      return { ...row, stages };
+    });
+  }
+
+  function inputsCurrent(snapshot) {
+    const dirty = (vscode.workspace.textDocuments ?? []).some((document) => document.isDirty && (isProjectDocument(document) || path.resolve(document.uri.fsPath) === path.resolve(snapshot.configPath)));
+    try { return !dirty && current().revision === snapshot.revision; }
+    catch { return false; }
+  }
+
+  async function refresh() {
+    if (!alive) return;
+    try { const snapshot = current(); await panel.webview.postMessage({ command: "state", project: folder.name, rows: state(snapshot), hasTests: snapshot.hasTests, busy, progress, detail }); }
+    catch (error) { await panel.webview.postMessage({ command: "state", project: folder.name, rows: [], busy, progress, detail: { title: "Cannot read project or tool configuration", text: error.message } }); }
+  }
+
+  async function execute(snapshot, row, stage) {
+    const script = stage === "basic" || stage === "prepare" ? "build-target.mjs" : stage === "launch" ? "launch-target.mjs" : "run-project-tests.mjs";
+    const args = [path.join(toolRoot, "scripts", script)];
+    if (stage === "basic" || stage === "prepare") args.push(row.target);
+    if (stage === "launch") args.push(row.name);
+    args.push("--project", projectPath, "--profile", snapshot.settings.profile, "--out-dir", path.join(projectPath, "build"), "--config", snapshot.runConfigPath);
+    if (stage !== "tests") args.push("--skip-build");
+    if (stage === "basic") args.push("--no-tools");
+    if (stage === "tests") {
+      args.push("--target-configuration", row.name, "--timeout", String(snapshot.settings.testTimeoutSeconds));
+      if (snapshot.settings.hideTestEmulators) args.push("--hidden");
+      if (snapshot.settings.testOutputDevice !== "target-default") args.push("--test-output-device", snapshot.settings.testOutputDevice);
+    }
+    if (stage !== "tests") {
+      for (const related of snapshot.rows.filter((item) => item.target === row.target)) {
+        for (const affected of ["basic", "prepare", "launch"]) results.delete(`${related.name}:${affected}`);
+      }
+    } else results.delete(`${row.name}:tests`);
+    activeStages.set(row.name, `${row.label}: ${stage}`);
+    progress = [...activeStages.values()].join(" · ");
+    await refresh();
+    output.appendLine(`\nMetaBASIC: ${row.name} / ${stage}`);
+    try {
+      const transcript = await run(process.execPath, args, toolRoot, { ELECTRON_RUN_AS_NODE: "1", METABASIC_CONFIG_ROOT: projectPath }, stage === "tests" ? row.name : undefined);
+      const summary = transcript.split(/\r?\n/u).filter((line) => /^(PASS |FAIL |PASSED |FAILED |INCOMPLETE |UNVERIFIED |\s*Capture:|Results directory:)/u.test(line)).join("\n");
+      const message = summary || (stage === "launch" ? "Emulator started. Inspect it to verify the program." : "Completed successfully. See MetaBASIC output for details.");
+      results.set(`${row.name}:${stage}`, { revision: snapshot.revision, ok: true, detail: message });
+      if (stage === "prepare" || stage === "launch") {
+        results.set(`${row.name}:basic`, { revision: snapshot.revision, ok: true, detail: "Built as part of this action." });
+        results.set(`${row.name}:prepare`, { revision: snapshot.revision, ok: true, detail: "Prepared as part of this action." });
+      }
+      detail = { title: `${row.label} — ${stage}`, text: message };
+      return true;
+    } catch (error) {
+      const transcript = getTranscript(error);
+      diagnostics.updateFromTranscript(folder, transcript);
+      const message = transcript.split(/\r?\n/u).filter(Boolean).slice(-16).join("\n") || error.message;
+      results.set(`${row.name}:${stage}`, { revision: snapshot.revision, ok: false, detail: message });
+      detail = { title: `${row.label} — ${stage} failed`, text: message };
+      return false;
+    } finally { activeStages.delete(row.name); progress = [...activeStages.values()].join(" · "); await refresh(); }
+  }
+
+  panel.webview.onDidReceiveMessage(async (message) => {
+    if (message?.command === "refresh") { await refresh(); return; }
+    if (message?.command === "output") { output.show(true); return; }
+    if (message?.command === "details") {
+      const result = results.get(`${message.name}:${message.stage}`);
+      if (result) detail = { title: `${message.name} — ${message.stage}`, text: result.detail };
+      await refresh(); return;
+    }
+    if (message?.command === "configure" && !busy) { await configureTools(context); await refresh(); return; }
+    if (busy || !["run", "all"].includes(message?.command)) return;
+    if (message.command === "run" && (typeof message.name !== "string" || !["basic", "prepare", "launch", "tests"].includes(message.stage))) return;
+    busy = true;
+    try {
+      const currentConfigPath = resolveToolConfig(projectPath, vscode.workspace.getConfiguration("metabasic", folder.uri), context) ?? sharedToolConfigPath(context);
+      for (const document of (vscode.workspace.textDocuments ?? [])) {
+        if (document.isDirty && (isProjectDocument(document) || path.resolve(document.uri.fsPath) === path.resolve(currentConfigPath)) && !(await document.save())) {
+          detail = { title: "Save cancelled", text: "Save project files before running a stage." }; return;
+        }
+      }
+      const snapshot = current();
+      const selected = message.command === "all" ? snapshot.rows : snapshot.rows.filter((row) => row.name === message.name);
+      if (!selected.length) { detail = { title: "Target unavailable", text: "Configure the required tools and refresh." }; return; }
+      if (message.command === "run" && message.stage === "tests" && !snapshot.hasTests) { detail = { title: "No tests found", text: "Add tests to the project's source or tests folder." }; return; }
+      // Keep every child in this run on the same tool configuration, even if the
+      // user edits the shared configuration while emulators are running.
+      const staging = path.join(projectPath, "build", "temporary");
+      fs.mkdirSync(staging, { recursive: true });
+      snapshot.runConfigPath = path.join(fs.mkdtempSync(path.join(staging, "dashboard-")), "tools.json");
+      fs.writeFileSync(snapshot.runConfigPath, JSON.stringify(snapshot.tools));
+      diagnostics.clearWorkspace(folder);
+      if (message.command === "run") {
+        const row = selected[0];
+        const prepared = results.get(`${row.name}:prepare`);
+        if (message.stage !== "tests" || (prepared?.ok && prepared.revision === snapshot.revision) || await execute(snapshot, row, "prepare")) {
+          if (message.stage !== "tests" || inputsCurrent(snapshot)) await execute(snapshot, row, message.stage);
+          else detail = { title: "Project inputs changed", text: "Run the tests again after saving the current changes." };
+        }
+      }
+      else {
+        const failures = [];
+        const prepared = [];
+        let prepareAttempts = 0;
+        for (const row of selected) {
+          if (!alive || !inputsCurrent(snapshot)) break;
+          prepareAttempts += 1;
+          if (!(await execute(snapshot, row, "prepare"))) { failures.push(`${row.label}: prepare`); continue; }
+          prepared.push(row);
+        }
+        if (snapshot.hasTests) {
+          const configuredLimit = Number(snapshot.settings.maxParallelTests);
+          const limit = Number.isInteger(configuredLimit) ? Math.max(1, configuredLimit) : 4;
+          const outcomes = await runCompatible(prepared, (row) => testResources(row, snapshot.tools, projectPath, snapshot.settings.profile), (row) => execute(snapshot, row, "tests"), limit, () => alive && inputsCurrent(snapshot));
+          for (let index = 0; index < outcomes.length; index += 1) {
+            if (index in outcomes && outcomes[index] !== true) failures.push(`${prepared[index].label}: tests`);
+          }
+          if (prepared.some((_, index) => !(index in outcomes)) && alive) failures.push("Some tests were not started because project inputs changed.");
+        }
+        if (prepareAttempts < selected.length && alive) failures.push("Some targets were not prepared because project inputs changed.");
+        detail = { title: failures.length ? "Run all finished with failures" : "Run all completed", text: failures.length ? failures.join("\n") : snapshot.hasTests ? "All displayed targets prepared and their test runs passed." : "All displayed targets prepared. No tests were found." };
+      }
+    } catch (error) { detail = { title: "Could not run project", text: error.message }; }
+    finally { busy = false; progress = ""; await refresh(); }
+  });
+  await refresh();
+}
 
 async function configureTools(context) {
   const folder = pickWorkspaceFolder();
@@ -414,7 +586,7 @@ function resolveToolRoot(context) {
   return path.resolve(context.extensionPath, "..");
 }
 
-function run(command, args, cwd, extraEnv = {}) {
+function run(command, args, cwd, extraEnv = {}, outputLabel) {
   return new Promise((resolve, reject) => {
     let transcript = "";
     output.appendLine(`> ${formatCommand(command, args)}`);
@@ -423,12 +595,12 @@ function run(command, args, cwd, extraEnv = {}) {
     child.stdout.on("data", (chunk) => {
       const text = chunk.toString();
       transcript += text;
-      output.append(text);
+      output.append(outputLabel ? `[${outputLabel}] ${text}` : text);
     });
     child.stderr.on("data", (chunk) => {
       const text = chunk.toString();
       transcript += text;
-      output.append(text);
+      output.append(outputLabel ? `[${outputLabel}] ${text}` : text);
     });
     child.on("error", (error) => {
       error.transcript = transcript;
