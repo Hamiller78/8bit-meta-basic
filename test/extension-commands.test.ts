@@ -340,6 +340,12 @@ describe("VS Code command integration", () => {
     await h.handlers["metabasic.projectDashboard"]();
     const run = h.sendDashboard({ command: "all" });
     await vi.waitFor(() => expect(h.pendingTests.length).toBe(2));
+    h.pendingTests[0].emit("message", { command: "testProgress", target: "cpc", moduleName: "combat-tests", moduleIndex: 2, moduleTotal: 5, elapsedSeconds: 65 });
+    await vi.waitFor(() => expect(h.dashboardState().rows[0].stages.tests.text).toBe("2/5 ? 1:05"));
+    expect(h.dashboardState().rows[0].stages.tests.detail).toContain("combat-tests");
+    expect(h.dashboardState().progress).toContain("combat-tests (2/5, 1:05)");
+    h.pendingTests[0].emit("message", { command: "testProgress", target: "agon", moduleName: "wrong", moduleIndex: 1, moduleTotal: 1, elapsedSeconds: 0 });
+    expect(h.dashboardState().rows[0].stages.tests.text).toBe("2/5 ? 1:05");
     await h.sendDashboard({ command: "abort" });
     await run;
     expect(h.abortMessages).toHaveLength(2);

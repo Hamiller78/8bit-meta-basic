@@ -16,6 +16,7 @@ it.each([false, true])("verifies module test identities across computers (duplic
       c64: { compilerTarget: "c64", emulator: { type: "vice", path: "vice.exe" } }
     } }));
     const modules: string[] = [];
+    const progress: Array<{ target: string; moduleName: string; moduleIndex: number; moduleTotal: number; elapsedSeconds: number }> = [];
     const spawn = (_exe: string, argv: string[], settings: { env: Record<string, string> }) => {
       const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; pid: number };
       child.stdout = new EventEmitter(); child.stderr = new EventEmitter(); child.pid = 123;
@@ -33,7 +34,13 @@ it.each([false, true])("verifies module test identities across computers (duplic
       queueMicrotask(() => { child.stdout.emit("data", Buffer.from(`METABASIC_TEST_LAUNCH ${JSON.stringify(event)}\n`)); child.emit("close", 0); });
       return child;
     };
-    const report = await runProjectTests(parseTestRunArgs(["--project", "project", "--config", "tools.json", "--out-dir", "build"]), { cwd: root, spawn, kill: () => {} });
+    const report = await runProjectTests(parseTestRunArgs(["--project", "project", "--config", "tools.json", "--out-dir", "build"]), { cwd: root, spawn, kill: () => {}, onProgress: (event: typeof progress[number]) => progress.push(event) });
+    expect(progress.map(({ target, moduleName, moduleIndex, moduleTotal }) => ({ target, moduleName, moduleIndex, moduleTotal }))).toEqual([
+      { target: "apple2", moduleName: "first-tests", moduleIndex: 1, moduleTotal: 2 },
+      { target: "apple2", moduleName: "second-tests", moduleIndex: 2, moduleTotal: 2 },
+      { target: "c64", moduleName: "first-tests", moduleIndex: 1, moduleTotal: 2 },
+      { target: "c64", moduleName: "second-tests", moduleIndex: 2, moduleTotal: 2 }
+    ]);
     expect(modules).toEqual(["apple2/first-tests", "apple2/second-tests", "c64/first-tests", "c64/second-tests"]);
     for (const result of report.results) {
       if (duplicate) expect(result).toMatchObject({ status: "incomplete", reason: expect.stringContaining("missing, duplicated, or shared") });

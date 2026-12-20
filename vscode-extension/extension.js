@@ -77,6 +77,7 @@ async function projectDashboard(context, options = {}) {
   let controller;
   let cleanupUnverified = false;
   const activeStages = new Map();
+  const testProgress = new Map();
   let detail;
   let results = new Map();
   let planned = new Map();
@@ -125,6 +126,12 @@ async function projectDashboard(context, options = {}) {
       for (const stage of ["basic", "prepare", "launch", "tests"]) {
         const scheduled = planned.get(`${row.name}:${stage}`);
         if (scheduled) {
+          const runningTest = stage === "tests" && scheduled === "running" ? testProgress.get(row.name) : undefined;
+          if (runningTest) {
+            const elapsed = `${Math.floor(runningTest.elapsedSeconds / 60)}:${String(runningTest.elapsedSeconds % 60).padStart(2, "0")}`;
+            stages[stage] = { text: `${runningTest.moduleIndex}/${runningTest.moduleTotal} ? ${elapsed}`, detail: `Running ${runningTest.moduleName} (module ${runningTest.moduleIndex} of ${runningTest.moduleTotal}); ${elapsed} elapsed.`, pending: true };
+            continue;
+          }
           stages[stage] = { text: scheduled === "running" ? "Running…" : scheduled === "queued" ? "Queued" : scheduled === "aborted" ? "Aborted" : "Skipped", detail: scheduled === "aborted" ? "This stage was aborted." : scheduled === "skipped" ? "This stage did not run." : scheduled === "queued" ? "Waiting for earlier stages or an available test slot." : "This stage is running.", pending: true };
           continue;
         }
@@ -179,7 +186,14 @@ async function projectDashboard(context, options = {}) {
     output.appendLine(`\nMetaBASIC: ${row.name} / ${stage}`);
     let aborted = false;
     try {
-      const transcript = await run(process.execPath, args, toolRoot, { ELECTRON_RUN_AS_NODE: "1", METABASIC_CONFIG_ROOT: toolConfigRoot }, stage === "tests" ? row.name : undefined, controller.signal, stage === "tests");
+      const transcript = await run(process.execPath, args, toolRoot, { ELECTRON_RUN_AS_NODE: "1", METABASIC_CONFIG_ROOT: toolConfigRoot }, stage === "tests" ? row.name : undefined, controller.signal, stage === "tests", (message) => {
+        if (controller.signal.aborted || message?.command !== "testProgress" || message.target !== row.name || typeof message.moduleName !== "string" || !Number.isSafeInteger(message.moduleIndex) || !Number.isSafeInteger(message.moduleTotal) || message.moduleIndex < 1 || message.moduleIndex > message.moduleTotal || !Number.isSafeInteger(message.elapsedSeconds) || message.elapsedSeconds < 0) return;
+        testProgress.set(row.name, message);
+        const elapsed = `${Math.floor(message.elapsedSeconds / 60)}:${String(message.elapsedSeconds % 60).padStart(2, "0")}`;
+        activeStages.set(row.name, `${row.label}: ${message.moduleName} (${message.moduleIndex}/${message.moduleTotal}, ${elapsed})`);
+        progress = [...activeStages.values()].join(" ? ");
+        void refresh();
+      });
       const summary = transcript.split(/\r?\n/u).filter((line) => /^(PASS |FAIL |PASSED |FAILED |INCOMPLETE |UNVERIFIED |\s*Capture:|Results directory:)/u.test(line)).join("\n");
       const message = summary || (stage === "launch" ? "Emulator started. Inspect it to verify the program." : "Completed successfully. See MetaBASIC output for details.");
       results.set(`${row.name}:${stage}`, { revision: snapshot.revision, ok: true, detail: message });
@@ -210,6 +224,7 @@ async function projectDashboard(context, options = {}) {
         if (aborted) planned.set(`${row.name}:${runningStage}`, "aborted");
         else planned.delete(`${row.name}:${runningStage}`);
       }
+      testProgress.delete(row.name);
       activeStages.delete(row.name); progress = [...activeStages.values()].join(" · "); await refresh();
     }
   }
@@ -691,7 +706,7 @@ function resolveToolRoot(context) {
   return path.resolve(context.extensionPath, "..");
 }
 
-function run(command, args, cwd, extraEnv = {}, outputLabel, abortSignal, cooperative = false) {
+function run(command, args, cwd, extraEnv = {}, outputLabel, abortSignal, cooperative = false, onProgress) {
   return new Promise((resolve, reject) => {
     if (abortSignal?.aborted) { reject(new Error("Run aborted.")); return; }
     let transcript = "";
@@ -726,6 +741,7 @@ function run(command, args, cwd, extraEnv = {}, outputLabel, abortSignal, cooper
     const cleanup = () => { closed = true; if (fallback) clearTimeout(fallback); abortSignal?.removeEventListener("abort", abort); };
     if (abortSignal) { abortSignal.addEventListener("abort", abort, { once: true }); if (abortSignal.aborted) abort(); }
 
+    if (cooperative && onProgress) child.on("message", onProgress);
     child.stdout.on("data", (chunk) => {
       const text = chunk.toString();
       transcript += text;

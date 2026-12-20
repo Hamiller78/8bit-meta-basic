@@ -82,7 +82,7 @@ async function runProjectTarget(context, hooks) {
   const { cwd, name, outputDir, options } = context;
   const projectRoot = resolve(cwd, options.project);
   const files = await projectMbasFiles(join(projectRoot, "tests"));
-  if (options.combined || files.length < 2) return runOne(context, hooks);
+  if (options.combined || files.length < 2) return runOne({ ...context, progress: { moduleName: files.length === 1 ? basename(files[0], extname(files[0])) : "All tests", moduleIndex: 1, moduleTotal: 1 } }, hooks);
   // Use the existing module selector and ensure it covers each test file exactly once.
   const modules = [], covered = new Set();
   for (const file of files) {
@@ -93,7 +93,7 @@ async function runProjectTarget(context, hooks) {
     for (const item of selected) covered.add(item);
     modules.push(moduleName);
   }
-  if (modules.length < 2) return runOne(context, hooks);
+  if (modules.length < 2) return runOne({ ...context, progress: { moduleName: modules[0] ?? "All tests", moduleIndex: 1, moduleTotal: 1 } }, hooks);
   // Count original source definitions without compiling an oversized complete runner.
   const { parseSource } = await import(new URL("../../dist/parser.js", import.meta.url));
   const sourceFiles = await projectMbasFiles(join(projectRoot, "source"));
@@ -112,7 +112,7 @@ async function runProjectTarget(context, hooks) {
     const moduleDir = join(outputDir, "modules", `${String(index + 1).padStart(2, "0")}-${moduleName.replace(/[^A-Za-z0-9._-]/gu, "_")}`);
     await mkdir(moduleDir, { recursive: true });
     let result;
-    try { result = await runOne({ ...context, outputDir: moduleDir, moduleName }, hooks); }
+    try { result = await runOne({ ...context, outputDir: moduleDir, moduleName, progress: { moduleName, moduleIndex: index + 1, moduleTotal: modules.length } }, hooks); }
     catch (error) { result = { status: "incomplete", reason: error instanceof Error ? error.message : String(error) }; }
     results.push({ moduleName, ...result });
     if (result.status === "aborted") return result;
@@ -140,10 +140,19 @@ async function runProjectTarget(context, hooks) {
   return { status: results.some((result) => result.status === "failed") ? "failed" : "passed", summary, failedTests: results.flatMap((result) => result.failedTests ?? []) };
 }
 
-async function runOne({ cwd, name, target, outputDir, options, moduleName }, hooks) {
+async function runOne({ cwd, name, target, outputDir, options, moduleName, progress }, hooks) {
   if (hooks.signal?.aborted) return { status: "aborted", reason: "Test run aborted." };
   if (options.testOutputDevice && target.emulator.type === "jkcemu") return { status: "incomplete", reason: "KC 85 tests use screen capture; select the target-default test output device." };
   if (options.testOutputDevice && target.emulator.type === "fab-agon" && options.testOutputDevice !== "shared-drive") return { status: "incomplete", reason: "Agon tests use shared-drive capture; select the target-default test output device." };
+  const started = Date.now();
+  let lastProgress = -1;
+  const reportProgress = () => {
+    const elapsedSeconds = Math.floor((Date.now() - started) / 1000);
+    if (elapsedSeconds === lastProgress) return;
+    lastProgress = elapsedSeconds;
+    hooks.onProgress?.({ target: name, ...progress, elapsedSeconds });
+  };
+  reportProgress();
   const token = randomUUID();
   const args = [resolve(cwd, "scripts/launch-target.mjs"), name, "--project", resolve(cwd, options.project), "--profile", options.profile, "--out-dir", outputDir, "--config", resolve(cwd, options.config), "--skip-build", "--run-tests", "--printer-output"];
   if (moduleName) args.push("--module", moduleName);
@@ -173,6 +182,7 @@ async function runOne({ cwd, name, target, outputDir, options, moduleName }, hoo
   try {
     while (Date.now() < deadline) {
       if (hooks.signal?.aborted) { result = { status: "aborted", reason: "Test run aborted." }; break; }
+      reportProgress();
       if (state.event && expected === undefined) {
         try {
           const debugPath = join(outputDir, options.profile, target.compilerTarget, `${basename(resolve(cwd, options.project))}.debug.json`);
@@ -263,7 +273,12 @@ export async function runProjectTestsCli() {
   const onMessage = (message) => { if (message?.command === "abort") controller.abort(); };
   if (process.send) process.on("message", onMessage);
   try {
-    const report = await runProjectTests(parseTestRunArgs(process.argv.slice(2)), { signal: controller.signal });
+    const onProgress = (progress) => {
+      if (process.connected && process.send) {
+        try { process.send({ command: "testProgress", ...progress }, () => {}); } catch { /* The dashboard may have closed. */ }
+      }
+    };
+    const report = await runProjectTests(parseTestRunArgs(process.argv.slice(2)), { signal: controller.signal, onProgress });
     if (controller.signal.aborted || report.results.some((result) => result.status !== "passed")) process.exitCode = 1;
   } catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; }
   finally { if (process.send) { process.off("message", onMessage); if (process.connected) process.disconnect(); } }

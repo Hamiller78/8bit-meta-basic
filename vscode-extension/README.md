@@ -47,7 +47,7 @@ Runs sharing an emulator, target, executable, capture path, virtual drive or ser
 port remain sequential.
 Set `metabasic.maxParallelTests` to any positive integer to change the limit. Test modules
 within a computer still run sequentially. The grid shows queued, running, completed
-and skipped stages during a run. If the project contains no tests it only prepares
+and skipped stages during a run. While tests run, each target shows its current module number and elapsed time; the activity line also names the module. If the project contains no tests it only prepares
 the computers. It does not launch the regular application. Results and details
 remain available while the panel is open. They are marked stale when project files
 or relevant settings change, including unsaved editor changes. Output and diagnostics remain available in the
