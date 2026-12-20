@@ -70,3 +70,31 @@ it("runs a multi-module project in a single runner when --combined is selected",
     expect(report.results[0]).toMatchObject({ status: "passed", summary: { TESTS: 2, PASSED: 2 } });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+it.each([false, true])("stops the owned emulator on abort and does not start later modules (managed=%s)", async (managed) => {
+  const root = mkdtempSync(join(tmpdir(), "metabasic-abort-run-"));
+  try {
+    mkdirSync(join(root, "project", "tests"), { recursive: true });
+    writeFileSync(join(root, "project", "tests", "first-tests.mbas"), "test First()\nend test\n");
+    writeFileSync(join(root, "project", "tests", "second-tests.mbas"), "test Second()\nend test\n");
+    writeFileSync(join(root, "tools.json"), JSON.stringify({ targetConfigurations: { c64: { compilerTarget: "c64", emulator: { type: "vice", path: "vice.exe" } } } }));
+    const controller = new AbortController();
+    const calls: string[][] = [], killed: number[] = [];
+    const spawn = (_exe: string, argv: string[], settings: { env: Record<string, string> }) => {
+      calls.push(argv);
+      const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; pid: number; kill: () => void };
+      child.stdout = new EventEmitter(); child.stderr = new EventEmitter(); child.pid = 999;
+      child.kill = () => { child.emit("close", null); };
+      const out = argv[argv.indexOf("--out-dir") + 1];
+      const debugDir = join(out, "release", "c64"); mkdirSync(debugDir, { recursive: true });
+      writeFileSync(join(debugDir, "project.debug.json"), JSON.stringify({ testMode: true, tests: [{ name: "First" }] }));
+      const event = { token: settings.env.METABASIC_TEST_RUN_TOKEN, pid: 123, helperPid: 456, capture: join(out, "capture.txt"), managed };
+      queueMicrotask(() => { child.stdout.emit("data", Buffer.from(`METABASIC_TEST_LAUNCH ${JSON.stringify(event)}\n`)); controller.abort(); });
+      return child;
+    };
+    const report = await runProjectTests(parseTestRunArgs(["--project", "project", "--config", "tools.json", "--out-dir", "build"]), { cwd: root, spawn, signal: controller.signal, kill: (pid: number) => killed.push(pid) });
+    expect(calls).toHaveLength(1);
+    expect(killed).toEqual([123, 456]);
+    expect(report.results[0]).toMatchObject({ status: "aborted" });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

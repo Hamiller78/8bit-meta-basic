@@ -36,16 +36,22 @@ function harness(settings: Record<string, unknown> = {}) {
   let prepareApple = false;
   let dashboardMessage: ((message: unknown) => Promise<void>) | undefined;
   let dashboardState: Record<string, unknown> = {};
+  let dashboardPanels = 0;
+  let owningFolder: { name: string; uri: { fsPath: string } } | undefined;
   const pendingTests: EventEmitter[] = [];
+  const pendingPreparations: EventEmitter[] = [];
+  const abortMessages: unknown[] = [];
+  const children = new Map<number, EventEmitter>();
+  let nextPid = 900000001;
   const vscode = {
     window: {
-      activeTextEditor: undefined,
+      activeTextEditor: undefined as { document: { uri: { fsPath: string; scheme: string }; isUntitled?: boolean } } | undefined,
       createOutputChannel: () => output,
       createWebviewPanel: (kind: string) => {
-        if (kind === "metabasic.projectDashboard") return {
+        if (kind === "metabasic.projectDashboard") { dashboardPanels += 1; return {
           webview: { html: "", postMessage: async (state: Record<string, unknown>) => { dashboardState = state; return true; }, onDidReceiveMessage: (callback: (message: unknown) => Promise<void>) => { dashboardMessage = callback; return { dispose() {} }; } },
           onDidDispose: () => ({ dispose() {} })
-        };
+        }; }
         let disposed: () => void = () => {};
         const selectedPaths: Array<{ index: number; value: string }> = [];
         const panel = {
@@ -78,7 +84,7 @@ function harness(settings: Record<string, unknown> = {}) {
         return panel;
       },
       showQuickPick: async (choices: Array<{ value?: string; label?: string }>, options?: { canPickMany?: boolean }) => options?.canPickMany ? choices.filter((item) => selectedMany.includes(item.label ?? "")) : choices.find((item) => item.value === selected || item.label === selected),
-      showOpenDialog: async () => dialogResults.length ? ((value) => value === undefined ? undefined : [{ fsPath: value }])(dialogResults.shift()) : [{ fsPath: project }],
+      showOpenDialog: async () => dialogResults.length ? ((value) => value === undefined ? undefined : [{ fsPath: value, scheme: "file" }])(dialogResults.shift()) : [{ fsPath: project, scheme: "file" }],
       showInputBox: async () => input,
       showTextDocument: async () => undefined,
       showErrorMessage: (value: string) => messages.push(value),
@@ -89,18 +95,31 @@ function harness(settings: Record<string, unknown> = {}) {
       textDocuments: [] as Array<{ uri: { fsPath: string }; isDirty: boolean }>,
       saveAll: async () => true,
       openTextDocument: async (filename: string) => ({ uri: { fsPath: filename } }),
-      getWorkspaceFolder: () => undefined,
+      getWorkspaceFolder: () => owningFolder,
       getConfiguration: () => ({ get: (name: string, fallback: unknown) => name === "toolRoot" ? root : settings[name] ?? fallback })
     },
     commands: { registerCommand: (id: string, handler: () => Promise<void>) => { handlers[id] = handler; return { dispose() {} }; } },
+    Uri: { file: (fsPath: string) => ({ fsPath, scheme: "file" }) },
     ViewColumn: { Active: 1 }
   };
   const cp = { spawn: (_command: string, args: string[], options: { env: Record<string, string> }) => {
+    if (_command === "taskkill") {
+      const child = children.get(Number(args[1]));
+      if (child) queueMicrotask(() => child.emit("close", null, "SIGTERM"));
+      const stop = new EventEmitter();
+      queueMicrotask(() => stop.emit("close", 0));
+      return stop;
+    }
     calls.push(args);
     environments.push(options.env);
-    const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter };
+    const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; pid: number; connected: boolean; send: (message: unknown, callback: (error?: Error) => void) => void; kill: () => void };
     child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
-    if (settings.deferTests && args.some((part) => part.endsWith("run-project-tests.mjs"))) pendingTests.push(child);
+    child.pid = nextPid++; children.set(child.pid, child);
+    child.connected = true;
+    child.send = (message, callback) => { abortMessages.push(message); callback(); queueMicrotask(() => { if (settings.abortCleanupWarning) child.stderr.emit("data", Buffer.from("METABASIC_ABORT_CLEANUP_UNVERIFIED: cleanup failed\n")); child.emit("close", 1, null); }); };
+    child.kill = () => { queueMicrotask(() => child.emit("close", null, "SIGTERM")); };
+    if (settings.deferPrepare && args.some((part) => part.endsWith("build-target.mjs"))) pendingPreparations.push(child);
+    else if (settings.deferTests && args.some((part) => part.endsWith("run-project-tests.mjs"))) pendingTests.push(child);
     else queueMicrotask(() => child.emit("close", 0, null));
     return child;
   } };
@@ -108,14 +127,301 @@ function harness(settings: Record<string, unknown> = {}) {
   const extensionPath = resolve("vscode-extension");
   const source = readFileSync(join(extensionPath, "extension.js"), "utf8");
   runInNewContext(source, {
-    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./project-dashboard" ? realRequire(resolve("vscode-extension/project-dashboard.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : id === "./java-check" ? realRequire(resolve("vscode-extension/java-check.js")) : id === "./tool-setup-view" ? realRequire(resolve("vscode-extension/tool-setup-view.js")) : id === "./applewin-setup" ? { prepareAppleWin: async () => join(globalStorage, "applewin", "setup", "applewin.ini") } : realRequire(id),
-    module: extension, exports: extension.exports, process, console, __dirname: extensionPath
+    require: (id: string) => id === "vscode" ? vscode : id === "node:child_process" ? cp : id === "./diagnostics" ? { createMetaBasicDiagnostics: () => ({ clearWorkspace() {}, updateFromTranscript() {}, dispose() {} }) } : id === "./examples" ? realRequire(resolve("vscode-extension/examples.js")) : id === "./project-dashboard" ? realRequire(resolve("vscode-extension/project-dashboard.js")) : id === "./tool-setup" ? realRequire(resolve("vscode-extension/tool-setup.js")) : id === "./java-check" ? realRequire(resolve("vscode-extension/java-check.js")) : id === "./tool-setup-view" ? realRequire(resolve("vscode-extension/tool-setup-view.js")) : id === "./applewin-setup" ? { prepareAppleWin: async () => join(globalStorage, "applewin", "setup", "applewin.ini") } : realRequire(id),
+    module: extension, exports: extension.exports, process, console, AbortController, setTimeout, clearTimeout, __dirname: extensionPath
   }, { filename: join(extensionPath, "extension.js") });
   extension.exports.activate({ extensionPath, globalStorageUri: { fsPath: globalStorage }, subscriptions: [] });
-  return { project, globalStorage, calls, environments, handlers, messages, vscode, pendingTests, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; }, prepareApple: () => { prepareApple = true; }, dashboardState: () => dashboardState, sendDashboard: async (message: unknown) => { if (!dashboardMessage) throw new Error("dashboard not open"); await dashboardMessage(message); } };
+  return { project, globalStorage, calls, environments, handlers, messages, vscode, pendingTests, pendingPreparations, abortMessages, openFile: (fsPath: string, isUntitled = false) => { vscode.window.activeTextEditor = { document: { uri: { fsPath, scheme: "file" }, isUntitled } }; }, setOwningFolder: () => { owningFolder = vscode.workspace.workspaceFolders[0]; }, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; }, prepareApple: () => { prepareApple = true; }, dashboardPanels: () => dashboardPanels, dashboardState: () => dashboardState, sendDashboard: async (message: unknown) => { if (!dashboardMessage) throw new Error("dashboard not open"); await dashboardMessage(message); } };
 }
 
 describe("VS Code command integration", () => {
+  it("switches between a project and the active file in one dashboard while retaining results", async () => {
+    const h = harness();
+    const projectSource = join(h.project, "source", "main.mbas"); writeFileSync(projectSource, "test Example()\nend test\n");
+    const source = join(h.project, "demo.mbas"), executable = join(h.project, "emulator.exe");
+    writeFileSync(source, 'print "HELLO"\n'); writeFileSync(executable, "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: { cpc: { compilerTarget: "cpc", emulator: { type: "test", path: executable } } } }));
+    h.openFile(source); h.setOwningFolder();
+    await h.handlers["metabasic.projectDashboard"]();
+    expect(h.dashboardState()).toMatchObject({ inputKind: "project", hasTests: true });
+    await h.sendDashboard({ command: "run", name: "cpc", stage: "basic" });
+    expect(h.calls.at(-1)).toContain("--project");
+    const inputs = h.dashboardState().inputs as Array<{ value: string; label: string }>;
+    const file = inputs.find((item) => item.label.startsWith("File: "))!;
+    const project = inputs.find((item) => item.label.startsWith("Project: "))!;
+    await h.sendDashboard({ command: "selectInput", value: file.value });
+    expect(h.dashboardState()).toMatchObject({ inputKind: "file", project: "demo.mbas", hasTests: false });
+    await h.sendDashboard({ command: "run", name: "cpc", stage: "prepare" });
+    expect(h.calls.at(-1)).toContain("--source");
+    expect(h.calls.at(-1)).toContain(source);
+    await h.sendDashboard({ command: "selectInput", value: project.value });
+    const rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(h.dashboardState()).toMatchObject({ inputKind: "project", hasTests: true });
+    expect(rows[0].stages.basic.text).toBe("✓ Passed");
+    expect(h.dashboardPanels()).toBe(1);
+  });
+
+  it("opens an empty dashboard and lets the user browse for a file without reopening it", async () => {
+    const h = harness();
+    h.vscode.workspace.workspaceFolders = [];
+    await h.handlers["metabasic.projectDashboard"]();
+    expect(h.dashboardState()).toMatchObject({ inputKind: "none", rows: [] });
+    const source = join(h.project, "chosen.mbas"); writeFileSync(source, "print 1\n");
+    h.choosePaths(source);
+    await h.sendDashboard({ command: "browseFile" });
+    expect(h.dashboardState()).toMatchObject({ inputKind: "file", project: "chosen.mbas", hasTests: false });
+    h.choosePaths(undefined);
+    await h.sendDashboard({ command: "browseFile" });
+    expect(h.dashboardState()).toMatchObject({ inputKind: "file", project: "chosen.mbas", hasTests: false });
+    expect(h.dashboardPanels()).toBe(1);
+  });
+
+  it("opens tool setup from an empty dashboard without a workspace", async () => {
+    const h = harness();
+    h.vscode.workspace.workspaceFolders = [];
+    await h.handlers["metabasic.projectDashboard"]();
+    expect(h.dashboardState()).toMatchObject({ inputKind: "none" });
+    await h.sendDashboard({ command: "configure" });
+    expect(JSON.parse(readFileSync(join(h.globalStorage, "metabasic-tools.json"), "utf8"))).toHaveProperty("targets");
+    expect(h.handlers["metabasic.configureTools"]).toBeDefined();
+  });
+
+  it("does not switch inputs while a stage is running", async () => {
+    const h = harness({ deferPrepare: true });
+    writeFileSync(join(h.project, "source", "main.mbas"), "print 1\n");
+    const source = join(h.project, "demo.mbas"), executable = join(h.project, "emulator.exe");
+    writeFileSync(source, "print 2\n"); writeFileSync(executable, "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: { cpc: { compilerTarget: "cpc", emulator: { type: "test", path: executable } } } }));
+    h.openFile(source); h.setOwningFolder();
+    await h.handlers["metabasic.projectDashboard"]();
+    const file = (h.dashboardState().inputs as Array<{ value: string; label: string }>).find((item) => item.label.startsWith("File: "))!;
+    const run = h.sendDashboard({ command: "run", name: "cpc", stage: "prepare" });
+    await vi.waitFor(() => expect(h.pendingPreparations.length).toBe(1));
+    await h.sendDashboard({ command: "selectInput", value: file.value });
+    expect(h.dashboardState()).toMatchObject({ inputKind: "project", busy: true });
+    h.pendingPreparations.shift()?.emit("close", 0, null);
+    await run;
+  });
+
+  it("keeps one build dashboard in the Command Palette and retains legacy command IDs", () => {
+    const manifest = JSON.parse(readFileSync(resolve("vscode-extension/package.json"), "utf8"));
+    const hidden = manifest.contributes.menus.commandPalette as Array<{ command: string; when: string }>;
+    for (const command of ["configureTools", "fileDashboard", "buildProject", "buildTarget", "deployProject", "deployTarget", "buildTests", "launchProject", "launchTarget", "launchTests"]) {
+      expect(hidden).toContainEqual({ command: `metabasic.${command}`, when: "false" });
+      expect(manifest.contributes.commands.some((item: { command: string }) => item.command === `metabasic.${command}`)).toBe(true);
+    }
+    expect(hidden.some((item) => item.command === "metabasic.projectDashboard")).toBe(false);
+    const visible = manifest.contributes.commands.map((item: { command: string }) => item.command).filter((command: string) => !hidden.some((item) => item.command === command && item.when === "false"));
+    expect(visible).toEqual(["metabasic.newProject", "metabasic.newModule", "metabasic.copyExample", "metabasic.projectDashboard"]);
+  });
+  it("builds and launches the active file without a workspace or project configuration", async () => {
+    const h = harness();
+    const source = join(h.project, "narf.mbas"), executable = join(h.project, "emulator.exe"), converter = join(h.project, "petcat.exe");
+    writeFileSync(source, 'print "HELLO"\n'); writeFileSync(executable, ""); writeFileSync(converter, "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targets: { c64: { tools: [{ name: "petcat", path: converter }] } }, targetConfigurations: { c64: { compilerTarget: "c64", emulator: { type: "vice", path: executable } } } }));
+    h.vscode.workspace.workspaceFolders = [];
+    h.openFile(source);
+    await h.handlers["metabasic.projectDashboard"]();
+    expect(h.dashboardState()).toMatchObject({ inputKind: "file", project: "narf.mbas", hasTests: false });
+    await h.handlers["metabasic.fileDashboard"]();
+    expect(h.dashboardState()).toMatchObject({ inputKind: "file", project: "narf.mbas", hasTests: false });
+    await h.sendDashboard({ command: "run", name: "c64", stage: "prepare" });
+    expect(h.calls.at(-1)).toContain("--source");
+    expect(h.calls.at(-1)).toContain(source);
+    expect(h.calls.at(-1)).not.toContain("--project");
+    await h.sendDashboard({ command: "run", name: "c64", stage: "launch" });
+    expect(h.calls.at(-1)?.some((part) => part.endsWith("launch-target.mjs"))).toBe(true);
+    expect(h.calls.at(-1)).toContain(source);
+    await h.sendDashboard({ command: "all" });
+    expect(h.calls.some((args) => args.some((part) => part.endsWith("run-project-tests.mjs")))).toBe(false);
+    writeFileSync(join(h.project, "unrelated.mbas"), "print 42\n");
+    await h.sendDashboard({ command: "refresh" });
+    let rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows[0].stages.prepare.text).toBe("✓ Passed");
+    writeFileSync(source, 'print "CHANGED"\n');
+    await h.sendDashboard({ command: "refresh" });
+    rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows[0].stages.prepare.text).toBe("⚠ Stale");
+    expect(() => readFileSync(join(h.project, "metabasic.json"))).toThrow();
+  });
+
+  it("asks for a saved MetaBASIC file before opening the file dashboard", async () => {
+    const h = harness();
+    h.openFile(join(h.project, "unsaved.mbas"), true);
+    await h.handlers["metabasic.fileDashboard"]();
+    expect(h.messages.at(-1)).toContain("saved local MetaBASIC .mbas file");
+  });
+  it("uses workspace-relative tool configuration for a file in a subfolder", async () => {
+    const h = harness();
+    const directory = join(h.project, "examples"); mkdirSync(directory);
+    const source = join(directory, "demo.mbas"); writeFileSync(source, 'print "HELLO"\n');
+    writeFileSync(join(h.project, "emulator.exe"), ""); writeFileSync(join(h.project, "petcat.exe"), "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targets: { c64: { tools: [{ name: "petcat", path: "petcat.exe" }] } }, targetConfigurations: { c64: { compilerTarget: "c64", emulator: { type: "vice", path: "emulator.exe" } } } }));
+    h.openFile(source); h.setOwningFolder();
+    await h.handlers["metabasic.fileDashboard"]();
+    expect(h.dashboardState().rows).toHaveLength(1);
+    await h.sendDashboard({ command: "run", name: "c64", stage: "prepare" });
+    expect(h.environments.at(-1)?.METABASIC_CONFIG_ROOT).toBe(h.project);
+    expect(h.calls.at(-1)).toContain(join(directory, "build"));
+  });
+  it("updates project test availability when tests are added", async () => {
+    const h = harness();
+    const source = join(h.project, "source", "main.mbas"); writeFileSync(source, "print 1\n");
+    await h.handlers["metabasic.projectDashboard"]();
+    expect(h.dashboardState()).toMatchObject({ inputKind: "project", hasTests: false });
+    writeFileSync(source, "test Example()\nend test\n");
+    await h.sendDashboard({ command: "refresh" });
+    expect(h.dashboardState()).toMatchObject({ hasTests: true });
+  });
+  it("aborts an active test, skips queued tests and preserves completed results", async () => {
+    const h = harness({ deferTests: true, maxParallelTests: 1 });
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");
+    const targetConfigurations: Record<string, unknown> = {};
+    for (const [index, target] of ["cpc", "agon", "apple2"].entries()) {
+      const executable = join(h.project, `emulator-${index}.exe`); writeFileSync(executable, "");
+      targetConfigurations[target] = { compilerTarget: target, emulator: { type: `test-${index}`, path: executable } };
+    }
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations }));
+    await h.handlers["metabasic.projectDashboard"]();
+    const run = h.sendDashboard({ command: "all" });
+    await vi.waitFor(() => expect(h.pendingTests.length).toBe(1));
+    h.pendingTests.shift()?.emit("close", 0, null);
+    await vi.waitFor(() => expect(h.pendingTests.length).toBe(1));
+    await h.sendDashboard({ command: "abort" });
+    await run;
+    expect(h.abortMessages).toHaveLength(1);
+    expect(h.abortMessages[0]).toMatchObject({ command: "abort" });
+    const rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows.map((row) => row.stages.tests.text)).toEqual(["✓ Passed", "Aborted", "Skipped"]);
+    expect(h.dashboardState().detail).toMatchObject({ title: "Run aborted" });
+    expect(h.calls.filter((args) => args.some((part) => part.endsWith("run-project-tests.mjs")))).toHaveLength(2);
+  });
+
+  it("aborts a running preparation and does not start its tests", async () => {
+    const h = harness({ deferPrepare: true });
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");
+    const executable = join(h.project, "emulator.exe"); writeFileSync(executable, "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: { cpc: { compilerTarget: "cpc", emulator: { type: "test", path: executable } } } }));
+    await h.handlers["metabasic.projectDashboard"]();
+    const run = h.sendDashboard({ command: "all" });
+    await vi.waitFor(() => expect(h.pendingPreparations.length).toBe(1));
+    await h.sendDashboard({ command: "abort" });
+    await run;
+    const stages = (h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>)[0].stages;
+    expect(stages.basic.text).toBe("Aborted");
+    expect(stages.prepare.text).toBe("Aborted");
+    expect(stages.tests.text).toBe("Skipped");
+    expect(h.calls.some((args) => args.some((part) => part.endsWith("run-project-tests.mjs")))).toBe(false);
+  });
+  it("aborts all parallel tests and reports unverified cleanup", async () => {
+    const h = harness({ deferTests: true, maxParallelTests: 2, abortCleanupWarning: true });
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");
+    const targetConfigurations: Record<string, unknown> = {};
+    for (const [index, target] of ["cpc", "agon", "apple2"].entries()) {
+      const executable = join(h.project, `emulator-${index}.exe`); writeFileSync(executable, "");
+      targetConfigurations[target] = { compilerTarget: target, emulator: { type: `test-${index}`, path: executable } };
+    }
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations }));
+    await h.handlers["metabasic.projectDashboard"]();
+    const run = h.sendDashboard({ command: "all" });
+    await vi.waitFor(() => expect(h.pendingTests.length).toBe(2));
+    await h.sendDashboard({ command: "abort" });
+    await run;
+    expect(h.abortMessages).toHaveLength(2);
+    const rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows.map((row) => row.stages.tests.text)).toEqual(["Aborted", "Aborted", "Skipped"]);
+    expect(h.dashboardState().detail).toMatchObject({ title: "Run aborted; cleanup unverified" });
+  });
+  it("shows queued, running and completed stages throughout a full run", async () => {
+    const h = harness({ deferPrepare: true, deferTests: true, maxParallelTests: 1 });
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");
+    const first = join(h.project, "first.exe"), second = join(h.project, "second.exe");
+    writeFileSync(first, ""); writeFileSync(second, "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: {
+      first: { compilerTarget: "cpc", emulator: { type: "first", path: first } },
+      second: { compilerTarget: "agon", emulator: { type: "second", path: second } }
+    } }));
+    await h.handlers["metabasic.projectDashboard"]();
+    const run = h.sendDashboard({ command: "all" });
+    const stages = () => (h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>).map((row) => row.stages);
+    await vi.waitFor(() => expect(h.pendingPreparations.length).toBe(1));
+    expect(stages()[0].basic.text).toBe("Running…");
+    expect(stages()[0].prepare.text).toBe("Running…");
+    expect(stages()[0].tests.text).toBe("Queued");
+    expect(stages()[1].prepare.text).toBe("Queued");
+    expect(stages()[1].tests.text).toBe("Queued");
+    h.pendingPreparations.shift()?.emit("close", 0, null);
+    await vi.waitFor(() => expect(h.pendingPreparations.length).toBe(1));
+    expect(stages()[0].prepare.text).toBe("✓ Passed");
+    expect(stages()[1].prepare.text).toBe("Running…");
+    h.pendingPreparations.shift()?.emit("close", 0, null);
+    await vi.waitFor(() => expect(h.pendingTests.length).toBe(1));
+    expect(stages()[0].tests.text).toBe("Running…");
+    expect(stages()[1].tests.text).toBe("Queued");
+    h.pendingTests.shift()?.emit("close", 0, null);
+    await vi.waitFor(() => expect(h.pendingTests.length).toBe(1));
+    expect(stages()[0].tests.text).toBe("✓ Passed");
+    expect(stages()[1].tests.text).toBe("Running…");
+    h.pendingTests.shift()?.emit("close", 0, null);
+    await run;
+    expect(stages()[1].tests.text).toBe("✓ Passed");
+  });
+
+  it("marks tests skipped after preparation fails instead of showing an earlier pass", async () => {
+    const settings = { deferPrepare: false };
+    const h = harness(settings);
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");
+    const executable = join(h.project, "emulator.exe"); writeFileSync(executable, "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: { cpc: { compilerTarget: "cpc", emulator: { type: "cpc-test", path: executable } } } }));
+    await h.handlers["metabasic.projectDashboard"]();
+    await h.sendDashboard({ command: "run", name: "cpc", stage: "tests" });
+    const stages = () => (h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>)[0].stages;
+    expect(stages().tests.text).toBe("✓ Passed");
+    settings.deferPrepare = true;
+    const run = h.sendDashboard({ command: "all" });
+    await vi.waitFor(() => expect(h.pendingPreparations.length).toBe(1));
+    expect(stages().tests.text).toBe("Queued");
+    h.pendingPreparations.shift()?.emit("close", 1, null);
+    await run;
+    expect(stages().prepare.text).toBe("✗ Failed");
+    expect(stages().tests.text).toBe("Skipped");
+  });
+  it("marks work that was not started as skipped if the source changes", async () => {
+    const h = harness({ deferPrepare: true });
+    const source = join(h.project, "source", "main.mbas");
+    writeFileSync(source, "test Example()\nend test\n");
+    const first = join(h.project, "first.exe"), second = join(h.project, "second.exe");
+    writeFileSync(first, ""); writeFileSync(second, "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: {
+      first: { compilerTarget: "cpc", emulator: { type: "first", path: first } },
+      second: { compilerTarget: "agon", emulator: { type: "second", path: second } }
+    } }));
+    await h.handlers["metabasic.projectDashboard"]();
+    const run = h.sendDashboard({ command: "all" });
+    await vi.waitFor(() => expect(h.pendingPreparations.length).toBe(1));
+    writeFileSync(source, "test Changed()\nend test\n");
+    h.pendingPreparations.shift()?.emit("close", 0, null);
+    await run;
+    const rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows[0].stages.prepare.text).toBe("⚠ Stale");
+    expect(rows[0].stages.tests.text).toBe("Skipped");
+    expect(rows[1].stages.prepare.text).toBe("Skipped");
+    expect(rows[1].stages.tests.text).toBe("Skipped");
+  });
+  it("keeps preparation results visible for computers sharing a compiler target", async () => {
+    const h = harness();
+    writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");
+    const first = join(h.project, "first.exe"), second = join(h.project, "second.exe");
+    writeFileSync(first, ""); writeFileSync(second, "");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: {
+      first: { compilerTarget: "cpc", emulator: { type: "first", path: first } },
+      second: { compilerTarget: "cpc", emulator: { type: "second", path: second } }
+    } }));
+    await h.handlers["metabasic.projectDashboard"]();
+    await h.sendDashboard({ command: "all" });
+    const rows = h.dashboardState().rows as Array<{ stages: Record<string, { text: string }> }>;
+    expect(rows.map((row) => row.stages.prepare.text)).toEqual(["✓ Passed", "✓ Passed"]);
+  });
   it.each([{ configured: undefined, expected: 4 }, { configured: 6, expected: 6 }])("uses $expected concurrent test slots when configured as $configured", async ({ configured, expected }) => {
     const h = harness({ deferTests: true, ...(configured === undefined ? {} : { maxParallelTests: configured }) });
     writeFileSync(join(h.project, "source", "main.mbas"), "test Example()\nend test\n");

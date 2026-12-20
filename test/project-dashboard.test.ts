@@ -2,13 +2,15 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
 type Resources = { keys: Set<string>; paths: Array<{ value: string; directory: boolean }> };
-const { readyComputers, projectRevision, hasProjectTests, testResources, resourcesConflict, runCompatible, renderDashboard } = require("../vscode-extension/project-dashboard.js") as {
+const { readyComputers, projectRevision, fileRevision, hasProjectTests, testResources, resourcesConflict, runCompatible, renderDashboard } = require("../vscode-extension/project-dashboard.js") as {
   readyComputers: (configuration: unknown, template: unknown, root: string) => Array<{ name: string }>;
   projectRevision: (root: string, config: string, settings: unknown) => string;
+  fileRevision: (source: string, config: string, settings: unknown) => string;
   hasProjectTests: (root: string) => boolean;
   testResources: (row: { name: string; target: string }, config: unknown, root: string, profile: string) => Resources;
   resourcesConflict: (left: Resources, right: Resources) => boolean;
@@ -50,6 +52,17 @@ describe("project dashboard", () => {
     expect(hasProjectTests(root)).toBe(false);
     writeFileSync(source, "test Example()\nend test\n");
     expect(hasProjectTests(root)).toBe(true);
+  });
+
+  it("tracks the single source and its text resources without tracking sibling programs", () => {
+    const root = workspace(), source = join(root, "demo.mbas"), config = join(root, "tools.json");
+    writeFileSync(source, "print 1\n"); writeFileSync(config, "{}");
+    const original = fileRevision(source, config, { profile: "debug" });
+    writeFileSync(join(root, "other.mbas"), "print 2\n");
+    expect(fileRevision(source, config, { profile: "debug" })).toBe(original);
+    mkdirSync(join(root, "texts", "en"), { recursive: true });
+    writeFileSync(join(root, "texts", "en", "greeting.txt"), "HELLO");
+    expect(fileRevision(source, config, { profile: "debug" })).not.toBe(original);
   });
 
   it("requires a configured Java executable when a JAR-based emulator uses one", () => {
@@ -117,8 +130,100 @@ describe("project dashboard", () => {
     const html = renderDashboard();
     expect(html).toContain("Only deploy-ready targets");
     expect(html).toContain("Build BASIC");
+    expect(html).toContain('scope="colgroup" colspan="3">Program');
+    expect(html).toContain('class="test-column" hidden>Test runners');
+    expect(html).toContain("Tests build and run separate test runners");
     expect(html).toContain("Run all tests");
+    expect(html).toContain("Choose file…");
     expect(html).toContain("textContent");
     expect(resolve("vscode-extension/project-dashboard.js")).toBeTruthy();
+  });
+
+  it("renders queued and running stages as disabled buttons, then shows completed details", () => {
+    class Element {
+      textContent = "";
+      className = "";
+      value = "";
+      title = "";
+      disabled = false;
+      hidden = false;
+      children: Element[] = [];
+      attributes: Record<string, string> = {};
+      onclick?: () => void;
+      onchange?: (event: { target: { value: string } }) => void;
+      appendChild(child: Element) { this.children.push(child); }
+      replaceChildren() { this.children = []; }
+      setAttribute(name: string, value: string) { this.attributes[name] = value; }
+    }
+    const elements = new Map<string, Element>();
+    const getElementById = (id: string) => {
+      if (!elements.has(id)) elements.set(id, new Element());
+      return elements.get(id)!;
+    };
+    let receive: ((event: { data: unknown }) => void) | undefined;
+    const sent: unknown[] = [];
+    const script = /<script nonce="[^"]+">([\s\S]*?)<\/script>/u.exec(renderDashboard())?.[1];
+    expect(script).toBeDefined();
+    runInNewContext(script!, {
+      document: { getElementById, createElement: () => new Element() },
+      window: { addEventListener: (_name: string, handler: typeof receive) => { receive = handler; } },
+      acquireVsCodeApi: () => ({ postMessage(message: unknown) { sent.push(message); } }),
+      setInterval() {}
+    });
+    receive!({ data: { command: "state", project: "example", busy: true, hasTests: true, rows: [{ name: "c64", label: "C64", emulator: "VICE", stages: { basic: { text: "Running…", pending: true }, tests: { text: "Queued", pending: true } } }] } });
+    let cells = getElementById("rows").children[0].children;
+    expect(cells[1].children[0].textContent).toBe("Running…");
+    expect(cells[4].children[0].textContent).toBe("Queued");
+    expect(cells[4].className).toBe("test-column");
+    expect(cells[3].className).toBe("");
+    expect(cells[4].children[0].disabled).toBe(true);
+    expect(cells[4].children[0].className).toBe("stage-action");
+    expect(cells[4].children[0].attributes["aria-label"]).toBe("C64 tests: Queued");
+    expect(cells[4].children).toHaveLength(1);
+    expect(getElementById("abort").hidden).toBe(false);
+    getElementById("abort").onclick?.();
+    expect(sent.at(-1)).toMatchObject({ command: "abort" });
+    receive!({ data: { command: "state", project: "example", busy: true, aborting: true, hasTests: true, rows: [] } });
+    expect(getElementById("abort").disabled).toBe(true);
+    expect(getElementById("abort").textContent).toBe("Stopping…");
+    receive!({ data: { command: "state", project: "example", busy: false, hasTests: true, rows: [{ name: "c64", label: "C64", emulator: "VICE", stages: { tests: { text: "✓ Passed", detail: "18/18 tests" } } }] } });
+    cells = getElementById("rows").children[0].children;
+    expect(cells[4].children[0].textContent).toBe("✓ Passed");
+    expect(cells[4].children[0].disabled).toBe(false);
+    expect(cells[4].children[0].attributes["aria-label"]).toBe("Run tests for C64 again (✓ Passed)");
+    expect(cells[4].children[0].title).toContain("Run again");
+    cells[4].children[0].onclick?.();
+    expect(sent.at(-1)).toMatchObject({ command: "run", name: "c64", stage: "tests" });
+    expect(cells[4].children[1].textContent).toBe("Details");
+    expect(getElementById("abort").hidden).toBe(true);
+    receive!({ data: { command: "state", project: "example", busy: false, hasTests: true, rows: [{ name: "c64", label: "C64", emulator: "VICE", stages: { tests: { text: "Skipped", pending: true, detail: "This stage did not run." } } }] } });
+    cells = getElementById("rows").children[0].children;
+    expect(cells[4].children[0].title).toContain("Run again");
+    expect(cells[4].children[0].disabled).toBe(false);
+    receive!({ data: { command: "state", project: "example", inputKind: "project", busy: false, hasTests: false, rows: [{ name: "c64", label: "C64", emulator: "VICE", stages: {} }] } });
+    expect(getElementById("test-group").hidden).toBe(true);
+    expect(getElementById("test-header").hidden).toBe(true);
+    expect(getElementById("test-colgroup").hidden).toBe(true);
+    expect(getElementById("rows").children[0].children).toHaveLength(4);
+    expect(getElementById("all").textContent).toBe("Prepare all");
+    receive!({ data: { command: "state", project: "example", inputKind: "project", busy: true, hasTests: false, rows: [{ name: "c64", label: "C64", emulator: "VICE", stages: { tests: { text: "Running…", pending: true } } }] } });
+    expect(getElementById("test-group").hidden).toBe(false);
+    expect(getElementById("rows").children[0].children[4].children[0].textContent).toBe("Running…");
+    receive!({ data: { command: "state", project: "narf.mbas", inputKind: "file", inputId: "file-id", inputs: [{ value: "file-id", label: "File: narf.mbas" }], busy: false, hasTests: false, rows: [{ name: "c64", label: "C64", emulator: "VICE", stages: {} }] } });
+    expect(getElementById("dashboard-title").textContent).toBe("Build and Launch File");
+    expect(getElementById("input").value).toBe("file-id");
+    expect(getElementById("input").children[0].textContent).toBe("File: narf.mbas");
+    const option = getElementById("input").children[0];
+    receive!({ data: { command: "state", project: "narf.mbas", inputKind: "file", inputId: "file-id", inputs: [{ value: "file-id", label: "File: narf.mbas" }], busy: false, hasTests: false, rows: [{ name: "c64", label: "C64", emulator: "VICE", stages: {} }] } });
+    expect(getElementById("input").children[0]).toBe(option);
+    getElementById("input").onchange?.({ target: { value: "file-id" } });
+    expect(sent.at(-1)).toMatchObject({ command: "selectInput", value: "file-id" });
+    getElementById("browse-file").onclick?.();
+    expect(sent.at(-1)).toMatchObject({ command: "browseFile" });
+    expect(getElementById("rows").children[0].children).toHaveLength(4);
+    receive!({ data: { command: "state", inputKind: "none", inputs: [], busy: false, hasTests: false, rows: [] } });
+    expect(getElementById("input").disabled).toBe(true);
+    expect(getElementById("browse-file").disabled).toBe(false);
+    expect(getElementById("empty").textContent).toContain("Choose a project or file");
   });
 });

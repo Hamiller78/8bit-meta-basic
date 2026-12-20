@@ -45,6 +45,7 @@ export async function runProjectTests(options, hooks = {}) {
   const runRoot = await mkdtemp(join(destination, "native-"));
   const results = [];
   for (const [index, [name, target]] of entries.entries()) {
+    if (hooks.signal?.aborted) break;
     const safeName = name.replace(/[^A-Za-z0-9._-]/gu, "_") || "computer";
     const outputDir = join(runRoot, `${String(index + 1).padStart(2, "0")}-${safeName}`);
     await mkdir(outputDir, { recursive: true });
@@ -53,7 +54,7 @@ export async function runProjectTests(options, hooks = {}) {
     try { result = await runProjectTarget({ cwd, name, target, outputDir, options }, hooks); }
     catch (error) { result = { status: "incomplete", reason: error instanceof Error ? error.message : String(error) }; }
     results.push({ name, ...result });
-    const label = result.status === "passed" ? "PASS" : result.status === "failed" ? "FAIL" : "UNVERIFIED";
+    const label = result.status === "passed" ? "PASS" : result.status === "failed" ? "FAIL" : result.status === "aborted" ? "ABORTED" : "UNVERIFIED";
     console.log(`${label} ${name}: ${result.summary ? `${result.summary.PASSED}/${result.summary.TESTS} tests, ${result.summary.ASSERTIONS} assertions, ${result.summary.FAILURES} failures` : result.reason}`);
     if (result.failedTests?.length) console.log(`  Failed tests: ${result.failedTests.join(", ")}`);
     if (result.capturePath) console.log(`  Capture: ${result.capturePath}`);
@@ -106,6 +107,7 @@ async function runProjectTarget(context, hooks) {
   console.log(`Running ${modules.length} test modules separately to reduce memory use. Each run includes only that module's test files; GLOBALS fixtures apply to tests in their own module.`);
   const results = [];
   for (const [index, moduleName] of modules.entries()) {
+    if (hooks.signal?.aborted) return { status: "aborted", reason: "Test run aborted." };
     console.log(`\n--- ${name}: module ${moduleName} ---`);
     const moduleDir = join(outputDir, "modules", `${String(index + 1).padStart(2, "0")}-${moduleName.replace(/[^A-Za-z0-9._-]/gu, "_")}`);
     await mkdir(moduleDir, { recursive: true });
@@ -113,6 +115,7 @@ async function runProjectTarget(context, hooks) {
     try { result = await runOne({ ...context, outputDir: moduleDir, moduleName }, hooks); }
     catch (error) { result = { status: "incomplete", reason: error instanceof Error ? error.message : String(error) }; }
     results.push({ moduleName, ...result });
+    if (result.status === "aborted") return result;
     console.log(`${result.status.toUpperCase()} ${name}/${moduleName}: ${result.summary ? `${result.summary.PASSED}/${result.summary.TESTS} tests, ${result.summary.ASSERTIONS} assertions` : result.reason}`);
     if (result.capturePath) console.log(`  Capture: ${result.capturePath}`);
   }
@@ -138,6 +141,7 @@ async function runProjectTarget(context, hooks) {
 }
 
 async function runOne({ cwd, name, target, outputDir, options, moduleName }, hooks) {
+  if (hooks.signal?.aborted) return { status: "aborted", reason: "Test run aborted." };
   if (options.testOutputDevice && target.emulator.type === "jkcemu") return { status: "incomplete", reason: "KC 85 tests use screen capture; select the target-default test output device." };
   if (options.testOutputDevice && target.emulator.type === "fab-agon" && options.testOutputDevice !== "shared-drive") return { status: "incomplete", reason: "Agon tests use shared-drive capture; select the target-default test output device." };
   const token = randomUUID();
@@ -146,7 +150,7 @@ async function runOne({ cwd, name, target, outputDir, options, moduleName }, hoo
   if (options.testOutputDevice) args.push("--test-output-device", options.testOutputDevice);
   if (options.hidden) args.push("--hidden");
   const state = { event: undefined, closed: false, code: undefined, launchError: undefined, output: "" };
-  const child = (hooks.spawn ?? spawn)(process.execPath, args, { cwd, env: { ...process.env, METABASIC_TEST_RUN_TOKEN: token }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const child = (hooks.spawn ?? spawn)(process.execPath, args, { cwd, env: { ...process.env, METABASIC_TEST_RUN_TOKEN: token }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
   let pending = "";
   const consume = (chunk) => {
     pending += chunk;
@@ -168,6 +172,7 @@ async function runOne({ cwd, name, target, outputDir, options, moduleName }, hoo
   let result;
   try {
     while (Date.now() < deadline) {
+      if (hooks.signal?.aborted) { result = { status: "aborted", reason: "Test run aborted." }; break; }
       if (state.event && expected === undefined) {
         try {
           const debugPath = join(outputDir, options.profile, target.compilerTarget, `${basename(resolve(cwd, options.project))}.debug.json`);
@@ -211,13 +216,22 @@ async function runOne({ cwd, name, target, outputDir, options, moduleName }, hoo
     return result;
   } finally {
     // Managed launchers normally stop their own emulator after finishing.
-    if (state.event?.managed && !state.closed) {
+    if (state.event?.managed && !state.closed && !hooks.signal?.aborted) {
       const stopAt = Date.now() + 3000;
       while (!state.closed && Date.now() < stopAt) await sleep(100);
     }
+    // Let an already-starting launcher report its owned emulator before stopping
+    // its process tree. This also covers cancellation during compilation.
+    if (hooks.signal?.aborted && !state.event && !state.closed) {
+      const reportDeadline = Date.now() + 500;
+      while (!state.event && !state.closed && Date.now() < reportDeadline) await sleep(50);
+    }
     if (!state.event?.managed || !state.closed) {
       for (const pid of [state.event?.pid, state.event?.helperPid]) {
-        if (Number.isSafeInteger(pid) && pid > 1) { try { (hooks.kill ?? process.kill)(pid); } catch { /* Already exited. */ } }
+        if (Number.isSafeInteger(pid) && pid > 1) {
+          try { (hooks.kill ?? process.kill)(pid); }
+          catch (error) { if (hooks.signal?.aborted && error?.code !== "ESRCH") console.error(`METABASIC_ABORT_CLEANUP_UNVERIFIED: Could not stop process ${pid}.`); }
+        }
       }
     }
     if (!state.closed && process.platform === "win32" && child.pid && !hooks.spawn) {
@@ -225,16 +239,32 @@ async function runOne({ cwd, name, target, outputDir, options, moduleName }, hoo
       // could leave a build or emulator starting after a timeout.
       await new Promise((done) => {
         const stop = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
-        stop.once("error", done);
-        stop.once("close", done);
+        let finished = false;
+        const finish = (failed) => {
+          if (finished) return;
+          finished = true;
+          if (failed && !state.closed) {
+            if (hooks.signal?.aborted) console.error("METABASIC_ABORT_CLEANUP_UNVERIFIED: Could not confirm that all launcher subprocesses stopped.");
+            child.kill();
+          }
+          done();
+        };
+        stop.once("error", () => finish(true));
+        stop.once("close", (code) => finish(code !== 0));
       });
+    } else if (!state.closed && hooks.signal?.aborted && child.pid && !hooks.spawn && process.platform !== "win32") {
+      try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill(); }
     } else if (!state.closed) child.kill();
   }
 }
 
 export async function runProjectTestsCli() {
+  const controller = new AbortController();
+  const onMessage = (message) => { if (message?.command === "abort") controller.abort(); };
+  if (process.send) process.on("message", onMessage);
   try {
-    const report = await runProjectTests(parseTestRunArgs(process.argv.slice(2)));
-    if (report.results.some((result) => result.status !== "passed")) process.exitCode = 1;
+    const report = await runProjectTests(parseTestRunArgs(process.argv.slice(2)), { signal: controller.signal });
+    if (controller.signal.aborted || report.results.some((result) => result.status !== "passed")) process.exitCode = 1;
   } catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; }
+  finally { if (process.send) { process.off("message", onMessage); if (process.connected) process.disconnect(); } }
 }

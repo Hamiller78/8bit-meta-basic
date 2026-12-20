@@ -25,6 +25,7 @@
     "onCommand:metabasic.copyExample",
     "onCommand:metabasic.configureTools",
     "onCommand:metabasic.projectDashboard",
+    "onCommand:metabasic.fileDashboard",
     "onCommand:metabasic.buildProject",
     "onCommand:metabasic.buildTarget",
     "onCommand:metabasic.deployProject",
@@ -75,7 +76,11 @@
       },
       {
         "command": "metabasic.projectDashboard",
-        "title": "MetaBASIC: Build and Test Project..."
+        "title": "MetaBASIC: Build, Launch and Test..."
+      },
+      {
+        "command": "metabasic.fileDashboard",
+        "title": "MetaBASIC: Build and Launch File..."
       },
       {
         "command": "metabasic.buildProject",
@@ -110,18 +115,35 @@
         "title": "MetaBASIC: Launch Tests"
       }
     ],
+    "menus": {
+      "commandPalette": [
+        { "command": "metabasic.configureTools", "when": "false" },
+        { "command": "metabasic.fileDashboard", "when": "false" },
+        { "command": "metabasic.buildProject", "when": "false" },
+        { "command": "metabasic.buildTarget", "when": "false" },
+        { "command": "metabasic.deployProject", "when": "false" },
+        { "command": "metabasic.deployTarget", "when": "false" },
+        { "command": "metabasic.buildTests", "when": "false" },
+        { "command": "metabasic.launchProject", "when": "false" },
+        { "command": "metabasic.launchTarget", "when": "false" },
+        { "command": "metabasic.launchTests", "when": "false" }
+      ],
+      "editor/context": [
+        { "command": "metabasic.fileDashboard", "when": "editorLangId == metabasic", "group": "navigation" }
+      ]
+    },
     "configuration": {
       "title": "MetaBASIC",
       "properties": {
         "metabasic.toolRoot": {
           "type": "string",
           "default": "",
-          "description": "Optional path to a MetaBASIC tool checkout. Leave empty to use the bundled compiler and scripts. To configure separately installed emulators and packaging tools, run MetaBASIC: Configure Tools... from the Command Palette."
+          "description": "Optional path to a MetaBASIC tool checkout. Leave empty to use the bundled compiler and scripts. Configure emulators and packaging tools from the Build, Launch and Test dashboard."
         },
         "metabasic.toolConfig": {
           "type": "string",
           "default": "",
-          "description": "Optional override for the converter and emulator configuration JSON. Relative paths resolve from the project folder. Otherwise, an existing project-local configuration takes precedence over the shared configuration created by MetaBASIC: Configure Tools...."
+          "description": "Optional override for the converter and emulator configuration JSON. Relative paths resolve from the project folder. Otherwise, an existing project-local configuration takes precedence over the shared configuration created through the dashboard."
         },
         "metabasic.profile": {
           "type": "string",
@@ -136,7 +158,7 @@
         "metabasic.runExternalTools": {
           "type": "boolean",
           "default": true,
-          "description": "Compatibility setting from the first prototype. Prefer the explicit Deploy commands when converter tools should run."
+          "description": "Compatibility setting from the first prototype. Use Prepare in the dashboard when converter tools should run."
         },
         "metabasic.restartEmulators": {
           "type": "boolean",
@@ -163,7 +185,7 @@
           "type": "integer",
           "minimum": 1,
           "default": 4,
-          "description": "Maximum number of independent computers tested at once by Build and Test Project. Runs sharing emulator or capture resources remain sequential."
+          "description": "Maximum number of independent computers tested at once by Build, Launch and Test. Runs sharing emulator or capture resources remain sequential."
         },
         "metabasic.testOutputDevice": {
           "type": "string",

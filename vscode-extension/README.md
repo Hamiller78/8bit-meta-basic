@@ -17,43 +17,60 @@ to activate its language grammar and bundled tools. Highlighting covers the
 language's keywords, built-in functions, constants, comments, strings, and numeric
 literals. Completion suggestions and hover documentation are not implemented yet.
 
-Current commands:
+Command Palette entries:
 
 - `MetaBASIC: New Project...`
 - `MetaBASIC: New Module...`
 - `MetaBASIC: Create Project from Example...`
-- `MetaBASIC: Configure Tools...`
-- `MetaBASIC: Build and Test Project...`
-- `MetaBASIC: Build Project`
-- `MetaBASIC: Build Target...`
-- `MetaBASIC: Deploy Project`
-- `MetaBASIC: Deploy Target...`
-- `MetaBASIC: Build Tests`
-- `MetaBASIC: Launch Project`
-- `MetaBASIC: Launch Target...`
-- `MetaBASIC: Launch Tests`
+- `MetaBASIC: Build, Launch and Test...`
 
-**Build and Test Project** opens a grid of deploy-ready computers from the active
+**Build, Launch and Test** opens a grid of deploy-ready computers from the active
 tool configuration. A computer appears when its emulator, required packaging tools,
 and required launch files are configured and exist. Configure Tools and refresh to
 add others. This is a configuration check, not a guarantee that a tool or emulator
 will run successfully. No target selection is stored in the project.
 
+When opened, the input selector lists workspace folders and the active saved local
+`.mbas` file. Choose a project or file there, or use **Choose file…** to browse for a
+local `.mbas` file. With nothing open, the dialog starts empty and you can choose
+a file. Switch inputs without closing the dialog; results for each input remain
+available while the panel stays open. Input selection is disabled while a run is
+in progress.
+
 Select **Build BASIC**, **Prepare**, **Launch**, or **Tests** in a row to rerun
 that action. Prepare includes the target's tokenization and packaging steps;
-launching starts the emulator but does not verify the program. Tests execute the
-project's test modules and verify their captures. The action rebuilds its required
-inputs before running. **Run all tests** prepares the displayed computers, then
-tests up to four independent computers at once by default. Runs sharing an emulator,
-target, executable, capture path, virtual drive or serial port remain sequential.
+launching starts the emulator but does not verify the program. Tests build and run
+separate test runners for the project's test modules and verify their captures. Each
+action rebuilds its required inputs before running. **Run all tests** prepares the
+displayed computers, then tests up to four independent computers at once by default.
+Runs sharing an emulator, target, executable, capture path, virtual drive or serial
+port remain sequential.
 Set `metabasic.maxParallelTests` to any positive integer to change the limit. Test modules
-within a computer still run sequentially. If the project contains no tests it only
-prepares the computers. It does not
-launch the regular application. Results and details remain available while the
-panel is open. They are marked stale when project files or relevant settings change,
-including unsaved editor changes. Output and diagnostics remain available in the
+within a computer still run sequentially. The grid shows queued, running, completed
+and skipped stages during a run. If the project contains no tests it only prepares
+the computers. It does not launch the regular application. Results and details
+remain available while the panel is open. They are marked stale when project files
+or relevant settings change, including unsaved editor changes. Output and diagnostics remain available in the
 MetaBASIC output channel and Problems panel. Test emulator visibility follows the
 `metabasic.hideTestEmulators` setting.
+
+While a dashboard action is running, **Abort** stops its active work and skips
+queued stages. Test runners stop the emulator and capture helper processes they
+started; completed results remain visible. If the extension cannot confirm that
+all subprocesses stopped, it reports that cleanup is unverified so you can check
+the output and emulator windows.
+
+For a selected file, the dialog compiles it directly and writes artifacts under a
+`build` folder beside it. Tool paths use the workspace
+configuration when the file belongs to a workspace; otherwise they use the shared
+configuration or an override relative to the file's folder. The editor context menu
+also offers **Build and Launch File**, which opens the same dialog with the active
+file selected. The test column is omitted for single-file programs and for projects
+with no tests; **Prepare all** then prepares the program for each displayed computer
+without starting an emulator.
+
+The previous individual build, deploy and launch command IDs remain available for
+existing keybindings and integrations; they are hidden from the Command Palette.
 
 New Project asks for a parent folder and a new project name, then creates the
 standard source, test, and configuration files. New Module adds source and test
@@ -71,11 +88,11 @@ skill under `.agents/skills/`, and a snapshot of the MetaBASIC reference docs un
 Existing example-specific agent files are preserved. The reference snapshot reflects
 the installed MetaBASIC tools at creation time; it does not update automatically.
 
-Examples retain their own screen and target requirements; use Build Target when
-an example does not fit every standard target. Bundled examples omit generated
+Examples retain their own screen and target requirements; select a target's Build
+BASIC action when an example does not fit every standard target. Bundled examples omit generated
 build files and machine-local tool configuration.
 
-For example, `MetaBASIC: Build Project` runs a compiler-only build:
+For example, the legacy `MetaBASIC: Build Project` command runs a compiler-only build:
 
 ```text
 npm run build:all-targets -- --project <workspace-folder> --profile <profile> --out-dir <workspace-folder>/build --no-tools
@@ -127,7 +144,7 @@ source/
 tests/
 ```
 
-4. Run `MetaBASIC: Build Project` from the command palette.
+4. Run `MetaBASIC: Build, Launch and Test...` from the Command Palette and choose a stage.
 
 Packaged `.vsix` builds use the bundled compiler tools by default. If you want to test against a local checkout instead, set:
 
@@ -137,7 +154,8 @@ Packaged `.vsix` builds use the bundled compiler tools by default. If you want t
 }
 ```
 
-Run **MetaBASIC: Configure Tools...** to set up tools once for your VS Code profile.
+Open **MetaBASIC: Build, Launch and Test...** and select **Configure Tools** to set
+up tools once for your VS Code profile.
 You can run it without a project open. The overview groups the packaging tools,
 emulators, and support files in expandable target sections, explains what each is used for, and gives
 location hints and project links where available. Type a
@@ -179,14 +197,14 @@ against the selected project folder. Absolute paths remain unchanged. The Agon
 standalone CLI continues to resolve relative paths against its working directory.
 Literal paths in tool or emulator argument arrays are passed through unchanged.
 
-When no tool configuration is found, launch commands report the shared path they expected. Run **MetaBASIC: Configure Tools...** to create it.
+When no tool configuration is found, launch commands report the shared path they expected. Open the dashboard and select **Configure Tools** to create it.
 
 ## Settings
 
 - `metabasic.toolRoot`: optional path to a MetaBASIC tool checkout for extension development. Leave empty to use bundled tools.
 - `metabasic.toolConfig`: optional converter/emulator configuration JSON override. Relative paths are resolved from the open project folder. Existing project-local configuration takes precedence over shared profile configuration.
 - `metabasic.profile`: `debug`, `balanced`, or `release`.
-- `metabasic.runExternalTools`: compatibility setting; use the explicit Deploy commands to run external packaging tools.
+- `metabasic.runExternalTools`: compatibility setting; use Prepare in the dashboard to run external packaging tools.
 - `metabasic.restartEmulators`: whether launch commands request an emulator restart. KC 85 uses isolated JKCEMU sessions and does not support this option.
 - `metabasic.mirrorTestOutput`: whether build test commands mirror test output. Launch Tests always captures output.
 - `metabasic.testOutputDevice`: `target-default`, `printer`, `text-printer`, `shared-drive`, or `rs232` for test output. Device overrides must be supported by the selected computer; use `target-default` for KC 85 and Agon.
