@@ -1,5 +1,19 @@
 ﻿const fs = require("node:fs/promises");
 const path = require("node:path");
+const { available } = require("./path-availability");
+
+function validateChoice(choice, value, root) {
+  if (typeof value !== "string" || !value.trim()) return { state: "empty", text: "" };
+  const directory = choice.kind === "folder";
+  if (!available(value, root, directory ? "directory" : "file")) {
+    return { state: "invalid", text: directory ? "Folder not found or not accessible." : "File not found or not accessible." };
+  }
+  if (choice.basicBinary) {
+    const card = path.resolve(root, value.trim());
+    if (!available(choice.basicBinary, card)) return { state: "invalid", text: `BBC BASIC not found on this SD card: ${choice.basicBinary}` };
+  }
+  return { state: "valid", text: "" };
+}
 
 const toolSources = {
   petcat: { hint: "Included with VICE; on Windows, look for petcat.exe in its bin folder.", url: "https://vice-emu.sourceforge.io/", linkLabel: "VICE website" },
@@ -60,6 +74,7 @@ function setupChoices(configuration, projectRoot) {
     emulatorChoice.source = emulatorSources[emulator.type];
     if (emulator.type === "fab-agon") {
       const card = add(`${name}: SD card folder`, emulator, "sdcardPath", "folder", "Virtual SD card used to load programs and capture test results.");
+      card.basicBinary = emulator.basicBinary || "bin/bbcbasic24.bin";
       card.source = { hint: "Choose your Fab Agon virtual SD card folder; it must contain bin/bbcbasic24.bin." };
     }
     if (emulator.type === "applewin") {
@@ -89,6 +104,7 @@ function setupChoices(configuration, projectRoot) {
       drive.source = { hint: emulator.type === "altirra" ? "Choose the same host folder configured for Altirra's H: device." : "Choose a writable folder for Atari800's H: device." };
     }
   }
+  for (const choice of choices) if (!choice.javaKind) choice.validation = validateChoice(choice, choice.value, projectRoot);
   return choices;
 }
 
@@ -126,4 +142,4 @@ async function saveSetup(configPath, configuration, original) {
   await fs.writeFile(configPath, text, "utf8");
 }
 
-module.exports = { setupChoices, loadSetup, saveSetup, findAppleWinSystemDisk };
+module.exports = { setupChoices, validateChoice, loadSetup, saveSetup, findAppleWinSystemDisk };

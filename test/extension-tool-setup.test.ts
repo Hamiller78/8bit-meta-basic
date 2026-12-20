@@ -1,16 +1,19 @@
 ﻿import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { readdir } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { EventEmitter } from "node:events";
+import { runInNewContext } from "node:vm";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { classifyCompletion, renderToolSetup } = require("../vscode-extension/tool-setup-view.js") as { classifyCompletion: (values: string[]) => { state: string; filled: number; total: number }; renderToolSetup: (choices: unknown[], configuration: object, configPath: string) => string };
+const { classifyCompletion, renderToolSetup } = require("../vscode-extension/tool-setup-view.js") as { classifyCompletion: (values: string[], checks?: string[]) => { state: string; filled: number; total: number }; renderToolSetup: (choices: unknown[], configuration: object, configPath: string) => string };
+const { readyComputers } = require("../vscode-extension/project-dashboard.js") as { readyComputers: (configuration: object, template: object, root: string) => Array<{ name: string }> };
 const { prepareAppleWin } = require("../vscode-extension/applewin-setup.js") as { prepareAppleWin: (executable: string, root: string, spawn: (executable: string, args: string[], options: { windowsHide: boolean }) => EventEmitter) => Promise<string> };
-const { setupChoices, loadSetup, saveSetup, findAppleWinSystemDisk } = require("../vscode-extension/tool-setup.js") as {
-  setupChoices: (configuration: object, projectRoot: string) => Array<{ label: string; kind: string; description: string; dialogTitle?: string; source?: { hint: string; url?: string; linkLabel?: string }; apply(value: string): void }>;
+const { setupChoices, validateChoice, loadSetup, saveSetup, findAppleWinSystemDisk } = require("../vscode-extension/tool-setup.js") as {
+  setupChoices: (configuration: object, projectRoot: string) => Array<{ label: string; kind: string; description: string; validation?: { state: string; text: string }; basicBinary?: string; dialogTitle?: string; source?: { hint: string; url?: string; linkLabel?: string }; apply(value: string): void }>;
+  validateChoice: (choice: { kind: string; basicBinary?: string }, value: string, root: string) => { state: string; text: string };
   loadSetup: (configPath: string, templatePath: string) => Promise<{ configuration: unknown; original: string | undefined }>;
   saveSetup: (configPath: string, configuration: unknown, original: string | undefined) => Promise<void>;
   findAppleWinSystemDisk: (executable: string) => Promise<string | undefined>;
@@ -156,6 +159,93 @@ describe("extension tool setup", () => {
     expect(classifyCompletion(["/path/to/tool", ""])).toEqual({ state: "partial", filled: 1, total: 2 });
     expect(classifyCompletion(["/path/to/tool", "/path/to/emulator"])).toEqual({ state: "complete", filled: 2, total: 2 });
     expect(classifyCompletion(["", "/path/to/emulator"])).toEqual({ state: "partial", filled: 1, total: 2 });
+    expect(classifyCompletion(["petcat.exe", "missing.exe"], ["valid", "invalid"]).state).toBe("invalid");
+    expect(classifyCompletion(["petcat.exe", "checking.exe"], ["valid", "checking"]).state).toBe("checking");
+  });
+
+  it("flags a missing emulator path in setup as the dashboard excludes it", async () => {
+    const root = await mkdtemp(join(tmpdir(), "metabasic-setup-paths-"));
+    try {
+      await writeFile(join(root, "petcat.exe"), "tool");
+      const config = { targets: { c64: { tools: [{ name: "petcat", path: "petcat.exe" }] } }, targetConfigurations: { c64: { compilerTarget: "c64", emulator: { type: "vice", path: "missing.exe" } } } };
+      const template = { targets: { c64: { tools: [{ name: "petcat" }] } } };
+      const choices = setupChoices(config, root), emulator = choices.find((choice) => choice.label === "c64: emulator")!;
+      expect(emulator.validation).toMatchObject({ state: "invalid", text: expect.stringContaining("not found") });
+      expect(readyComputers(config, template, root)).toEqual([]);
+      const html = renderToolSetup(choices, config, "tools.json");
+      expect(html).toContain('data-path-state="invalid" aria-invalid="true"');
+      expect(html).toContain("File not found or not accessible.");
+      await writeFile(join(root, "missing.exe"), "emulator");
+      expect(validateChoice(emulator, "missing.exe", root).state).toBe("valid");
+      expect(readyComputers(config, template, root).map((computer) => computer.name)).toEqual(["c64"]);
+      expect(validateChoice(emulator, root, root).state).toBe("invalid");
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it("checks the configured BBC BASIC file on the selected Agon SD card", async () => {
+    const root = await mkdtemp(join(tmpdir(), "metabasic-setup-card-"));
+    try {
+      await mkdir(join(root, "card", "bin"), { recursive: true });
+      const config = { targetConfigurations: { agon: { compilerTarget: "agon", emulator: { type: "fab-agon", path: "", sdcardPath: "card", basicBinary: "bin/custom.bin" } } } };
+      const card = setupChoices(config, root).find((choice) => choice.label === "agon: SD card folder")!;
+      expect(card.validation).toMatchObject({ state: "invalid", text: expect.stringContaining("bin/custom.bin") });
+      await writeFile(join(root, "card", "bin", "custom.bin"), "basic");
+      expect(validateChoice(card, "card", root).state).toBe("valid");
+      expect(validateChoice(card, "", root).state).toBe("empty");
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it("updates the section badge as an invalid path is corrected and ignores stale checks", () => {
+    const badge = { dataset: {} as Record<string, string>, textContent: "", title: "" };
+    const notes = new Map<number, { hidden: boolean; textContent: string }>();
+    const section = { querySelectorAll: () => inputs, querySelector: () => badge };
+    const makeInput = (index: number, value: string, state: string) => ({
+      value, dataset: { index: String(index), pathState: state } as Record<string, string>, attributes: {} as Record<string, string>,
+      closest: () => section, matches: () => true,
+      setAttribute(name: string, value: string) { this.attributes[name] = value; },
+      removeAttribute(name: string) { delete this.attributes[name]; }
+    });
+    const inputs = [makeInput(0, "petcat.exe", "valid"), makeInput(1, "missing.exe", "invalid"), makeInput(2, "", "empty")];
+    inputs.forEach((input) => notes.set(Number(input.dataset.index), { hidden: true, textContent: "" }));
+    const listeners = new Map<string, (event: { target: typeof inputs[number] }) => void>();
+    const buttons = new Map<string, () => void>();
+    let receive: ((event: { data: unknown }) => void) | undefined;
+    const timers: Array<() => void> = [], sent: unknown[] = [];
+    const html = renderToolSetup([], {}, "tools.json");
+    const script = /<script nonce="[^"]+">([\s\S]*?)<\/script>/u.exec(html)?.[1];
+    expect(script).toBeDefined();
+    runInNewContext(script!, {
+      acquireVsCodeApi: () => ({ postMessage(message: unknown) { sent.push(message); } }),
+      document: {
+        querySelectorAll: (selector: string) => selector === "details" ? [section] : selector === "input[data-index]" ? inputs : [],
+        getElementById: (id: string) => id.startsWith("tool-") ? inputs[Number(id.slice(5))] : id.startsWith("validation-") ? notes.get(Number(id.slice(11))) : id === "save" || id === "recheck" || id === "cancel" ? { addEventListener(_name: string, callback: () => void) { buttons.set(id, callback); } } : undefined,
+        addEventListener: (name: string, callback: (event: { target: typeof inputs[number] }) => void) => { listeners.set(name, callback); }
+      },
+      window: { addEventListener: (_name: string, callback: typeof receive) => { receive = callback; } },
+      setTimeout: (callback: () => void) => { timers.push(callback); return callback; }, clearTimeout() {}
+    });
+    expect(badge.dataset.state).toBe("invalid");
+    expect(badge.textContent).toContain("1/3 valid");
+    inputs[1].value = "emulator.exe";
+    listeners.get("input")!({ target: inputs[1] });
+    expect(badge.dataset.state).toBe("checking");
+    for (const timer of timers.splice(0)) timer();
+    expect(sent.at(-1)).toMatchObject({ command: "validatePath", index: 1, value: "emulator.exe" });
+    receive!({ data: { command: "pathResult", index: 1, value: "missing.exe", state: "invalid", text: "Old result" } });
+    expect(badge.dataset.state).toBe("checking");
+    receive!({ data: { command: "pathResult", index: 1, value: "emulator.exe", state: "valid", text: "" } });
+    expect(badge.dataset.state).toBe("partial");
+    expect(badge.textContent).toContain("2/3 valid");
+    inputs[2].value = "xvic.exe";
+    listeners.get("input")!({ target: inputs[2] });
+    receive!({ data: { command: "pathResult", index: 2, value: "xvic.exe", state: "valid", text: "" } });
+    expect(badge.dataset.state).toBe("complete");
+    expect(badge.textContent).toContain("3/3 valid");
+    buttons.get("recheck")!();
+    expect(badge.dataset.state).toBe("checking");
+    receive!({ data: { command: "pathResult", index: 1, value: "emulator.exe", state: "invalid", text: "File not found or not accessible." } });
+    expect(badge.dataset.state).toBe("invalid");
+    expect(notes.get(1)).toMatchObject({ hidden: false, textContent: "File not found or not accessible." });
   });
 
   it("keeps AppleWin's own first-run settings after it closes normally", async () => {

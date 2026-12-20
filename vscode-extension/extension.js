@@ -4,7 +4,7 @@ const path = require("node:path");
 const vscode = require("vscode");
 const { createMetaBasicDiagnostics } = require("./diagnostics");
 const { listExamples, copyExample, projectNameError } = require("./examples");
-const { setupChoices, loadSetup, saveSetup, findAppleWinSystemDisk } = require("./tool-setup");
+const { setupChoices, validateChoice, loadSetup, saveSetup, findAppleWinSystemDisk } = require("./tool-setup");
 const { renderToolSetup } = require("./tool-setup-view");
 const { checkJava } = require("./java-check");
 const { prepareAppleWin } = require("./applewin-setup");
@@ -335,6 +335,11 @@ async function configureTools(context, selectedFolder) {
       panel.onDidDispose(() => { alive = false; resolve(); });
       panel.webview.onDidReceiveMessage(async (message) => {
         if (message?.command === "cancel") { panel.dispose(); return; }
+        if (message?.command === "validatePath" && Number.isInteger(message.index) && choices[message.index] && !choices[message.index].javaKind && typeof message.value === "string") {
+          const result = validateChoice(choices[message.index], message.value, projectPath ?? path.dirname(configPath));
+          if (alive) await panel.webview.postMessage({ command: "pathResult", index: message.index, value: message.value, ...result });
+          return;
+        }
         if (message?.command === "checkJava" && Number.isInteger(message.index) && choices[message.index]?.javaKind && typeof message.tool === "string" && typeof message.javaPath === "string") {
           const choice = choices[message.index];
           const result = await checkJava({ kind: choice.javaKind, tool: message.tool, javaPath: message.javaPath, root: projectPath ?? path.dirname(configPath) });

@@ -32,6 +32,8 @@ function harness(settings: Record<string, unknown> = {}) {
   let selected = "";
   let input = "";
   let selectedMany: string[] = [];
+  let pathChecks: Array<{ label: string; value: string }> = [];
+  const pathResults: Array<{ command: string; index: number; value: string; state: string }> = [];
   let dialogResults: Array<string | undefined> = [];
   let prepareApple = false;
   let dashboardMessage: ((message: unknown) => Promise<void>) | undefined;
@@ -57,10 +59,14 @@ function harness(settings: Record<string, unknown> = {}) {
         const panel = {
           webview: {
             html: "",
-            postMessage: async (message: { command: string; index: number; value: string }) => { if (message.command === "selected") selectedPaths.push({ index: message.index, value: message.value }); return true; },
+            postMessage: async (message: { command: string; index: number; value: string; state: string }) => { if (message.command === "selected") selectedPaths.push({ index: message.index, value: message.value }); if (message.command === "pathResult") pathResults.push(message); return true; },
             onDidReceiveMessage: (callback: (message: unknown) => Promise<void>) => {
               queueMicrotask(async () => {
                 const rows = [...panel.webview.html.matchAll(/data-label="([^"]+)"[\s\S]*?data-index="(\d+)"/gu)];
+                for (const check of pathChecks) {
+                  const row = rows.find((item) => item[1] === check.label);
+                  if (row) await callback({ command: "validatePath", index: Number(row[2]), value: check.value });
+                }
                 for (const label of selectedMany) {
                   const row = rows.find((item) => item[1] === label);
                   if (row) {
@@ -131,7 +137,7 @@ function harness(settings: Record<string, unknown> = {}) {
     module: extension, exports: extension.exports, process, console, AbortController, setTimeout, clearTimeout, __dirname: extensionPath
   }, { filename: join(extensionPath, "extension.js") });
   extension.exports.activate({ extensionPath, globalStorageUri: { fsPath: globalStorage }, subscriptions: [] });
-  return { project, globalStorage, calls, environments, handlers, messages, vscode, pendingTests, pendingPreparations, abortMessages, openFile: (fsPath: string, isUntitled = false) => { vscode.window.activeTextEditor = { document: { uri: { fsPath, scheme: "file" }, isUntitled } }; }, setOwningFolder: () => { owningFolder = vscode.workspace.workspaceFolders[0]; }, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; }, prepareApple: () => { prepareApple = true; }, dashboardPanels: () => dashboardPanels, dashboardState: () => dashboardState, sendDashboard: async (message: unknown) => { if (!dashboardMessage) throw new Error("dashboard not open"); await dashboardMessage(message); } };
+  return { project, globalStorage, calls, environments, handlers, messages, vscode, pendingTests, pendingPreparations, abortMessages, pathResults, checkPaths: (...checks: Array<{ label: string; value: string }>) => { pathChecks = checks; }, openFile: (fsPath: string, isUntitled = false) => { vscode.window.activeTextEditor = { document: { uri: { fsPath, scheme: "file" }, isUntitled } }; }, setOwningFolder: () => { owningFolder = vscode.workspace.workspaceFolders[0]; }, select: (value: string) => { selected = value; }, selectMany: (...values: string[]) => { selectedMany = values; }, choosePaths: (...values: Array<string | undefined>) => { dialogResults = values; }, enter: (value: string) => { input = value; }, prepareApple: () => { prepareApple = true; }, dashboardPanels: () => dashboardPanels, dashboardState: () => dashboardState, sendDashboard: async (message: unknown) => { if (!dashboardMessage) throw new Error("dashboard not open"); await dashboardMessage(message); } };
 }
 
 describe("VS Code command integration", () => {
@@ -184,6 +190,15 @@ describe("VS Code command integration", () => {
     await h.sendDashboard({ command: "configure" });
     expect(JSON.parse(readFileSync(join(h.globalStorage, "metabasic-tools.json"), "utf8"))).toHaveProperty("targets");
     expect(h.handlers["metabasic.configureTools"]).toBeDefined();
+  });
+  it("checks edited tool paths against the active configuration root", async () => {
+    const h = harness();
+    writeFileSync(join(h.project, "emulator.exe"), "emulator");
+    writeFileSync(join(h.project, "metabasic-tools.json"), JSON.stringify({ targetConfigurations: { c64: { compilerTarget: "c64", emulator: { type: "vice", path: "missing.exe" } } } }));
+    h.checkPaths({ label: "c64: emulator", value: "missing.exe" }, { label: "c64: emulator", value: "emulator.exe" });
+    await h.handlers["metabasic.configureTools"]();
+    expect(h.pathResults.map((item) => [item.value, item.state])).toEqual([["missing.exe", "invalid"], ["emulator.exe", "valid"]]);
+    expect(JSON.parse(readFileSync(join(h.project, "metabasic-tools.json"), "utf8")).targetConfigurations.c64.emulator.path).toBe("missing.exe");
   });
 
   it("does not switch inputs while a stage is running", async () => {
